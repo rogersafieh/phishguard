@@ -140,7 +140,7 @@ the primary action and confirm only one analysis is in flight.
 
 ---
 
-### User Story 3 — Review and redact what will be sent before consenting (Priority: P3)
+### User Story 3 — Review and redact what will be sent before consenting (MVP-required, labelled P3 for ordering)
 
 Before the message leaves the device, the user must be able to see the exact text that
 will be transmitted, edit it to remove anything they do not want to share, and be
@@ -148,9 +148,13 @@ reminded in plain Hebrew that they should not include passwords, credit-card det
 or one-time codes.
 
 **Why this priority**: This is what turns "we analyse your message" into "you control
-exactly what we analyse" — the ethical hinge of the product. It is P3 rather than P1
-because, in the absence of P1, redaction has nothing to gate; it is essential, not
-optional.
+exactly what we analyse" — the ethical hinge of the product. It is labelled P3 only
+because its scenarios overlap heavily with US1's consent step; **the editable consent
+preview (FR-004) is required for the shippable MVP**. In `tasks.md` the implementation
+of FR-004 is executed inside the US1 phase (not deferred to the US3 phase), and the
+US3 phase holds the dedicated redaction tests that go beyond US1's happy path. The MVP
+boundary is therefore **US1 + US2 + the editable-consent task (FR-004)** — Phase 3 of
+`tasks.md` alone is a happy-path demonstration, not a complete shippable MVP.
 
 **Independent Test**: A reviewer pastes a message that includes a phone number and a
 six-digit OTP, edits the OTP out in the preview, confirms upload, and verifies that

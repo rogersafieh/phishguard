@@ -68,10 +68,22 @@ info:
     emergency switch) that protect against determined abuse via token
     rotation.
 
-    Idempotency: `requestId` in the body is the idempotency key. Duplicate
-    requests with the same `requestId` within 60 seconds return the
-    original response (or the current pending state as 202) rather than
-    firing a new model call.
+    Idempotency (limited, best-effort within a single isolate): the
+    `requestId` in the body serves as a correlation handle for logs,
+    reservations and cancellation; the server does NOT guarantee
+    de-duplication of duplicate requests carrying the same `requestId`
+    across Cloudflare Workers isolates. On a stateless Workers runtime,
+    two concurrent requests with the same `requestId` may land in
+    different isolates and both reach the upstream model; the
+    reserve-and-reconcile cost path still bounds total spend, but
+    duplicate upstream calls may occur. The client MUST therefore (a)
+    generate a FRESH `requestId` (new UUIDv4) for every new
+    user-initiated analysis, and (b) prevent duplicate in-flight
+    submissions on the device via a single-flight guard (see FR-009).
+    The earlier shape of this field — "duplicate requests return the
+    original response within 60 s" — was dropped on review because it
+    cannot be delivered without a Durable Object per `requestId`, which
+    is unjustified cost at MVP scale.
 
     Rate limiting:
       - Per-install sliding window enforced via the `InstallRateLimiter`
@@ -133,7 +145,7 @@ paths:
               schema:
                 $ref: "./risk-report.schema.json"
         "202":
-          description: Analysis is still running (same requestId was retried within the idempotency window).
+          description: RESERVED. Not produced by the MVP. The MVP server does not implement cross-isolate idempotency (see the Idempotency note in the endpoint description); clients MUST treat any 202 as unexpected and log it.
           content:
             application/json:
               schema:
