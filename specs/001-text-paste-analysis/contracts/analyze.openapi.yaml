@@ -1,0 +1,248 @@
+openapi: 3.1.0
+info:
+  title: PhishGuard AI — Analyze endpoint
+  version: "1.0.0"
+  description: |
+    Server-mediated text-analysis endpoint. The Flutter client posts consented
+    text; the proxy forwards it to the upstream LLM (Anthropic Claude Haiku 5.5,
+    model id `claude-haiku-5-5`) with a fixed system prompt and a
+    tool/function-call schema that forces structured output; the proxy
+    validates the model's output against the `risk-report.schema.json` schema
+    and either returns a `RiskReport` or an error envelope.
+
+    Model, tokens, timeouts (per attempt):
+      - Primary: `claude-haiku-5-5`, `max_tokens: 2048`,
+        `thinking: {type: "adaptive"}`, default sampling. Input ceiling 8000
+        tokens (requests exceeding this are refused with `BAD_REQUEST`
+        before the upstream call). Per-attempt timeout: 20 s via
+        `AbortSignal.timeout(20_000)` combined with the incoming
+        `request.signal`.
+      - Retry on refusal (at most once): `claude-sonnet-5-5` with the
+        `server-side-fallback-2026-07-01` beta (Sonnet does support
+        server-side refusal fallback), same `max_tokens`, same thinking,
+        25 s per-attempt timeout. If the retry also refuses, the proxy
+        returns `RiskLevel.unknown` with a limitations entry rather than an
+        error — the client renders this exactly as any other `unknown`.
+      - End-to-end budget: 30 s hard ceiling at the Worker; the retry
+        re-uses the remaining budget and never exceeds the ceiling.
+
+    Cost accounting: the Worker reserves the worst-case cost of one attempt
+    (Haiku + possible Sonnet retry; see §10 of research.md — ~4 cents) with
+    the `CostCeiling` Durable Object before making any upstream call, then
+    reconciles against the actual `response.usage` after the call completes,
+    fails, or is cancelled. Reconciliation runs in `ctx.waitUntil(...)` so
+    it executes even after the response has been sent to the client.
+    Reservations carry a 60 s hard expiry that cleans up any that leak
+    through a crashed Worker.
+
+    Cancellation: this endpoint is the **only** cancellation channel in the
+    MVP. The client cancels by closing the HTTP connection (Dio CancelToken).
+    The Worker explicitly chains `request.signal` into the upstream Anthropic
+    SDK call via the SDK's `{ signal }` request option combined with the
+    per-attempt `AbortSignal.timeout(...)`. The Worker runtime
+    `compatibility_date` is pinned to `2026-11-17` or later to ensure the
+    propagation-into-subfetches and `AbortSignal.timeout()` behavior the
+    design depends on.
+
+    There is no separate `POST /v1/analyze/{requestId}/cancel` endpoint in
+    the MVP, because Cloudflare Workers cannot share an in-memory
+    `AbortController` map across isolates — a separate endpoint would land
+    in a different isolate from the original request and therefore could
+    not reach the in-flight call without an addressable backing store.
+
+    **Guarantees the API does NOT make**: the API does not guarantee the
+    upstream model call will terminate, and does not guarantee the Worker
+    receives the client disconnect within any specific deadline. Upstream
+    termination depends on the Anthropic SDK propagating the signal into
+    its underlying `fetch` plus the provider honouring the abort, and may
+    be racing a response already in flight; disconnect latency depends on
+    TCP close propagation, Cloudflare routing, and Worker scheduling.
+    Clients MUST treat cancellation as best-effort and MUST render honest
+    user-facing wording.
+
+    Authentication: a per-install opaque token sent in `X-Install-Token`.
+    No user accounts. The token is **not a credential** — it is a
+    client-generated random value that bounds casual runaway loops. See the
+    deployment safeguards in research.md §11 for the additional defences
+    (per-IP backup limiter, global cost ceiling, scheduled alerts,
+    emergency switch) that protect against determined abuse via token
+    rotation.
+
+    Idempotency: `requestId` in the body is the idempotency key. Duplicate
+    requests with the same `requestId` within 60 seconds return the
+    original response (or the current pending state as 202) rather than
+    firing a new model call.
+
+    Rate limiting:
+      - Per-install sliding window enforced via the `InstallRateLimiter`
+        Durable Object (one DO instance per install token, atomic
+        persistent request-timestamp list). Limit: 10 requests per 600 s.
+      - Per-IP sliding window enforced via the `IpRateLimiter` Durable
+        Object (one DO instance per client IP). Looser bound (e.g. 60
+        requests per hour). Catches bulk install-token rotation from a
+        single network location.
+      - Global daily $ ceiling enforced via the `CostCeiling` Durable
+        Object singleton using reserve-and-reconcile semantics.
+      - Any of the three rejecting returns HTTP 429 + `RATE_LIMITED` with
+        `retryAfterMs`.
+
+    Logging: the proxy records `requestId`, `duration_ms`, and `code` only.
+    Request and response bodies are never persisted and never logged.
+
+servers:
+  - url: https://<WORKER_SUBDOMAIN>.workers.dev
+    description: Cloudflare Worker (replace at deploy time)
+
+paths:
+  /v1/analyze:
+    post:
+      operationId: analyze
+      summary: Analyse a pasted text message for phishing/social-engineering signals
+      parameters:
+        - in: header
+          name: X-Install-Token
+          required: true
+          schema:
+            type: string
+            minLength: 32
+            maxLength: 128
+          description: Per-install opaque token. Not a credential; not stable across reinstalls.
+        - in: header
+          name: X-Client-Version
+          required: true
+          schema:
+            type: string
+            pattern: ^\d+\.\d+\.\d+(\+\d+)?$
+          description: Flutter app version (semver + optional build suffix).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeRequest"
+            example:
+              requestId: "9f4a1e02-3c14-4b9b-8a7a-9d7c0b2d3e1f"
+              text: "דחוף! החבילה שלך ממתינה. אמת את פרטי התשלום ב- hxxp://example-isr-post.co/tr"
+              localeHint: "he"
+              clientVersion: "0.1.0+1"
+      responses:
+        "200":
+          description: Analysis completed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "./risk-report.schema.json"
+        "202":
+          description: Analysis is still running (same requestId was retried within the idempotency window).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingEnvelope"
+        "400":
+          description: Bad request (schema invalid, text out of bounds, missing requestId).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Missing or malformed install token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited for this install token or the global ceiling was hit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "499":
+          description: Request cancelled by the client (reserved — the client stops waiting before this is returned).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: Upstream model failure, invalid schema from the model, or upstream timeout.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "504":
+          description: Overall request exceeded the 30 s budget.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+components:
+  schemas:
+    AnalyzeRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, text, clientVersion]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          description: Client-generated UUIDv4; idempotency key.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: The consented text. MUST NOT be whitespace-only.
+        localeHint:
+          type: string
+          pattern: ^[a-z]{2}(-[A-Z]{2})?$
+          default: he
+          description: Advisory only. Does not gate the request; FR-016 forbids client language gating.
+        clientVersion:
+          type: string
+          pattern: ^\d+\.\d+\.\d+(\+\d+)?$
+
+    PendingEnvelope:
+      type: object
+      additionalProperties: false
+      required: [requestId, state]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [pending]
+        startedAt:
+          type: string
+          format: date-time
+
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - BAD_REQUEST
+                - UNAUTHORIZED
+                - RATE_LIMITED
+                - UPSTREAM_TIMEOUT
+                - UPSTREAM_ERROR
+                - SCHEMA_INVALID
+                - CANCELLED
+                - INTERNAL
+            message:
+              type: string
+              description: Human-readable, English. The client maps codes (not messages) to Hebrew UI strings.
+            requestId:
+              type: string
+              format: uuid
+            retryAfterMs:
+              type: integer
+              minimum: 0
+              description: Present on RATE_LIMITED only.
