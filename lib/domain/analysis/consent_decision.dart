@@ -5,18 +5,24 @@
 /// input do NOT change a decision already made. A new upload requires a new
 /// decision (Constitution II — consent per upload).
 ///
+/// Single-use: a decision authorizes exactly ONE upload. Once consumed, it
+/// can never authorize another — so a retry after a failure or
+/// cancellation requires a fresh, explicit confirmation (FR-003; M2 no-reuse).
+/// The fields are immutable; only the one-way consumed latch can change, and
+/// only forward.
+///
 /// This type is defined here as a foundation data model; it is *populated* by
 /// the consent step in a later phase.
 library;
 
 import 'package:uuid/uuid.dart';
 
-/// An immutable record of one consent-to-upload decision.
+/// A single-use record of one consent-to-upload decision.
 class ConsentDecision {
   /// Creates a [ConsentDecision] with explicit values (for tests and
   /// deserialisation). Prefer [ConsentDecision.create] in app code so the
   /// `requestId` is always freshly minted and never reused.
-  const ConsentDecision({
+  ConsentDecision({
     required this.snapshotText,
     required this.requestId,
     required this.confirmedAt,
@@ -44,4 +50,24 @@ class ConsentDecision {
 
   /// When the user confirmed the upload (device-local time).
   final DateTime confirmedAt;
+
+  bool _consumed = false;
+
+  /// Whether this decision has already authorized an upload.
+  bool get isConsumed => _consumed;
+
+  /// Claims this decision for a single upload.
+  ///
+  /// Returns `true` exactly once — on the first call — and `false` on every
+  /// subsequent call. The authorization layer calls this before sending; a
+  /// `false` result means the decision was already used and MUST NOT start a
+  /// new request, enforcing one explicit consent per upload (FR-003; M2). The
+  /// latch is one-way: it never resets.
+  bool consume() {
+    if (_consumed) {
+      return false;
+    }
+    _consumed = true;
+    return true;
+  }
 }

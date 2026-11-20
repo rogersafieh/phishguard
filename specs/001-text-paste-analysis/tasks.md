@@ -339,9 +339,9 @@ security-sensitive behaviour is not already pinned by an existing Phase 3 test
 task (T066 covers only the happy/schema-fail/unknown service paths). Recorded
 here as follow-up; NOT part of the Phase 2 implementation scope.
 
-- [ ] T113 [P] [US1] Unit test `test/unit/analysis_service_cancel_test.dart`: using a fake `AnalysisApi`, assert the `AnalysisService` notifier (a) is single-flight — a second `start` while `pending` is a no-op; (b) after `cancel()` moves to `CancelledState`, a late success/failure from the superseded request is DROPPED (no `DoneState`/`FailedState` overwrite); (c) a superseding `start` with a new `requestId` drops the prior attempt's late response. Complements T066.
-- [ ] T114 [P] [US1] Unit test `test/unit/consent_decision_test.dart`: `ConsentDecision.create()` mints a fresh UUIDv4 `requestId` on every call (two calls never collide), stamps `confirmedAt`, and binds `snapshotText` by value so a later edit to the source cannot mutate a decision already made (Constitution II; M2 no-reuse).
-- [ ] T115 [P] [US1] Unit test `test/unit/analysis_api_log_test.dart`: drive the privacy log interceptor with a request+response and assert the emitted log line contains ONLY `requestId`, `status`, and `duration_ms` — never the request body, response body, pasted text, full URL, querystring, install token, or any header value (NFR-07, Constitution VI).
+- [X] T113 [P] [US1] Unit test `test/unit/analysis_service_cancel_test.dart`: using a fake `AnalysisApi`, assert the `AnalysisService` notifier (a) is single-flight — a second `start` while `pending` is a no-op; (b) after `cancel()` moves to `CancelledState`, a late success/failure from the superseded request is DROPPED (no `DoneState`/`FailedState` overwrite); (c) a superseding `start` with a new `requestId` drops the prior attempt's late response. Complements T066.
+- [X] T114 [P] [US1] Unit test `test/unit/consent_decision_test.dart`: `ConsentDecision.create()` mints a fresh UUIDv4 `requestId` on every call (two calls never collide), stamps `confirmedAt`, and binds `snapshotText` by value so a later edit to the source cannot mutate a decision already made (Constitution II; M2 no-reuse).
+- [X] T115 [P] [US1] Unit test `test/unit/analysis_api_log_test.dart`: drive the privacy log interceptor with a request+response and assert the emitted log line contains ONLY `requestId`, `status`, and `duration_ms` — never the request body, response body, pasted text, full URL, querystring, install token, or any header value (NFR-07, Constitution VI).
 
 ---
 

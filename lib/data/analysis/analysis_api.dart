@@ -9,6 +9,7 @@ library;
 import 'dart:developer' as developer;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phishguard/core/env/env.dart';
 import 'package:phishguard/core/errors/app_error.dart';
@@ -115,9 +116,30 @@ class AnalysisApi {
   }
 }
 
+/// Receives a single formatted, privacy-safe log line.
+///
+/// Injected only so tests can capture output; production writes to
+/// `dart:developer` log.
+typedef AnalysisLogSink = void Function(String message);
+
 /// Interceptor that logs only non-sensitive metadata about each request.
-class _PrivacyLogInterceptor extends Interceptor {
+///
+/// It emits exactly one line per request outcome containing only `requestId`,
+/// `status`, and `duration_ms` — never bodies, headers, install tokens, or
+/// full URLs (NFR-07, Constitution VI). Public and `@visibleForTesting` so the
+/// privacy guarantee can be asserted directly by injecting a capturing sink.
+@visibleForTesting
+class PrivacyLogInterceptor extends Interceptor {
+  /// Creates the interceptor. [sink] defaults to the `dart:developer` log
+  /// under the `analysis_api` name; tests pass a capturing sink instead.
+  PrivacyLogInterceptor({AnalysisLogSink? sink}) : _sink = sink ?? _defaultSink;
+
   static const String _startKey = 'started_at_ms';
+
+  final AnalysisLogSink _sink;
+
+  static void _defaultSink(String message) =>
+      developer.log(message, name: 'analysis_api');
 
   @override
   void onRequest(
@@ -152,10 +174,9 @@ class _PrivacyLogInterceptor extends Interceptor {
         ? DateTime.now().millisecondsSinceEpoch - start
         : -1;
     final requestId = _requestIdOf(options);
-    developer.log(
+    _sink(
       'requestId=$requestId status=${status ?? '-'} '
       'duration_ms=$durationMs',
-      name: 'analysis_api',
     );
   }
 
@@ -176,7 +197,7 @@ final dioProvider = Provider<Dio>((ref) {
       sendTimeout: _requestTimeout,
       receiveTimeout: _requestTimeout,
     ),
-  )..interceptors.add(_PrivacyLogInterceptor());
+  )..interceptors.add(PrivacyLogInterceptor());
   // Injected at build time via --dart-define; empty in unconfigured runs.
   dio.options.baseUrl = Env.apiBaseUrl;
   ref.onDispose(dio.close);

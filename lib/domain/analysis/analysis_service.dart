@@ -6,6 +6,9 @@
 ///
 /// Guarantees (FR-009; analyze contract M2):
 ///  - single-flight: `start` is a no-op while an attempt is pending;
+///  - single-use consent: a `ConsentDecision` authorizes exactly one upload;
+///    reusing a consumed decision (e.g. after a failure or cancellation) is a
+///    no-op and never starts a new request — a retry needs fresh consent;
 ///  - the `requestId` is the one minted at consent (fresh per user-initiated
 ///    upload — see `data-model.md` §1.2), never reused across attempts;
 ///  - a response that arrives after cancellation (or after the attempt was
@@ -36,10 +39,15 @@ class AnalysisService extends Notifier<AnalysisAttempt> {
 
   /// Starts an analysis for a consented upload.
   ///
-  /// No-op if an attempt is already pending (single-flight). Uses the
-  /// consent's `requestId`; never mints or reuses a different one.
+  /// No-op if an attempt is already pending (single-flight) or if [decision]
+  /// has already been consumed (single-use consent — a reused decision cannot
+  /// authorize a second upload; a retry requires a fresh [ConsentDecision]).
+  /// Uses the consent's `requestId`; never mints or reuses a different one.
   Future<void> start(ConsentDecision decision) async {
     if (state.isPending) {
+      return;
+    }
+    if (!decision.consume()) {
       return;
     }
     final requestId = decision.requestId;
