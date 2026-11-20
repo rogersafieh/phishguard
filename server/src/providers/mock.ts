@@ -1,34 +1,31 @@
 // Deterministic in-memory provider for local tests. No network, no API key.
-// Lets tests exercise the success path, the usage-sink/reconcile path, and the
-// double-refusal path without the Anthropic SDK (requirement: mock providers
-// for local tests).
+// Lets tests exercise the success path, the usage-sink/reconcile path, the
+// double-refusal path and upstream failures without the Anthropic SDK.
 
-import type {
-  AnalyzeInput,
-  AnalyzeOutput,
-  AnalyzeProvider,
-} from './types.ts';
+import type { AnalyzeInput, AnalyzeOutput, AnalyzeProvider } from './types.ts';
 
 export interface MockProviderOptions {
-  /// Report returned on the success path. A valid default is used if omitted.
+  /// Model assessment returned on the success path (the model-authored fields
+  /// only). A valid default is used if omitted.
   report?: unknown;
-  /// When true, simulates both models refusing → `refused: true`.
+  /// When true, simulates every attempt being refused → `refused: true`.
   refuseAlways?: boolean;
-  /// Usage emitted to the sink per attempt (defaults to one small record).
+  /// Usage emitted to the sink, one record per simulated attempt.
   usage?: { model: string; inputTokens: number; outputTokens: number }[];
+  /// When set, `analyzeText` rejects with this error (upstream failure path).
+  throws?: unknown;
+  /// Model id reported as having served the result.
+  modelVersion?: string;
 }
 
-function defaultReport(requestId: string): unknown {
+/// A schema-valid default assessment (model-authored fields only).
+export function defaultAssessment(): unknown {
   return {
-    requestId,
     riskLevel: 'low',
     reasons: [{ category: 'other', text: 'לא נמצאו סימנים מובהקים.' }],
     recommendedActions: ['המשיכו בזהירות.'],
     limitations: [],
     urlFindings: [],
-    modelVersion: 'mock-1',
-    policyVersion: '1.0.0',
-    analyzedAt: '2026-01-01T00:00:00.000Z',
   };
 }
 
@@ -42,18 +39,24 @@ export function createMockProvider(
       input.signal.throwIfAborted();
 
       const usage = options.usage ?? [
-        { model: 'mock-1', inputTokens: 100, outputTokens: 50 },
+        { model: 'claude-haiku-5-5', inputTokens: 1000, outputTokens: 400 },
       ];
       for (const record of usage) {
         input.usageSink(record);
       }
 
+      if (options.throws !== undefined) {
+        throw options.throws;
+      }
+
+      const modelVersion = options.modelVersion ?? 'claude-haiku-5-5';
       if (options.refuseAlways === true) {
-        return { report: undefined, refused: true };
+        return { report: undefined, refused: true, modelVersion };
       }
       return {
-        report: options.report ?? defaultReport(input.requestId),
+        report: options.report ?? defaultAssessment(),
         refused: false,
+        modelVersion,
       };
     },
   };

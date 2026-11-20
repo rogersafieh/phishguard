@@ -61,3 +61,23 @@ export const RiskReportSchema = z
   .strict();
 
 export type RiskReport = z.infer<typeof RiskReportSchema>;
+
+/// The fields the MODEL is allowed to author. `requestId`, `modelVersion`,
+/// `policyVersion` and `analyzedAt` are server-authoritative and are stamped by
+/// the route — the model cannot set or influence them.
+///
+/// `.strict()` means an invented key (a numeric `probability`/`confidence`,
+/// a forged `analyzedAt`, anything else) fails validation outright rather than
+/// being silently dropped: output we do not fully understand becomes a failure,
+/// never a report (NFR-12, Constitution IV).
+export const ModelAssessmentSchema = z
+  .object({
+    riskLevel: z.enum(['low', 'medium', 'high', 'unknown']),
+    reasons: z.array(RiskReasonSchema).min(1).max(6),
+    recommendedActions: z.array(z.string().min(1).max(240)).min(1).max(6),
+    limitations: z.array(z.string().min(1).max(240)).max(6).optional(),
+    urlFindings: z.array(UrlFindingSchema).max(20).optional(),
+  })
+  .strict();
+
+export type ModelAssessment = z.infer<typeof ModelAssessmentSchema>;

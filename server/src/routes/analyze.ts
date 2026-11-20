@@ -1,0 +1,234 @@
+// T043: POST /v1/analyze. The body is already validated (T045) and the cost
+// reservation already taken (T041) by the time this runs; this stage owns the
+// upstream call, the output validation, and settling the reservation.
+//
+// Guarantees:
+//  - the reservation is settled EXACTLY ONCE on every exit path (success,
+//    schema failure, provider error, cancellation), from a `finally` scheduled
+//    with `ctx.waitUntil` so it survives the response being sent (research §12);
+//  - usage from BOTH attempts (Haiku + any Sonnet retry) is summed, including a
+//    partial failure where only the first attempt billed;
+//  - `requestId`, `modelVersion`, `policyVersion` and `analyzedAt` are stamped
+//    by the server — the model cannot author them;
+//  - a refusal, timeout, provider error or invalid output NEVER becomes a
+//    confident verdict: it is either `unknown` (refusal, T044) or a failure;
+//  - no submitted text appears in any log, exception or error response. Every
+//    error message here is a static constant.
+
+import { ApiError } from '../errors.ts';
+import {
+  LANGUAGE_SCOPE_LIMITATION_HE,
+  LANGUAGE_SCOPE_LIMITATION_KEY,
+} from '../content/limitations.ts';
+import type { RequestContext } from '../context.ts';
+import type { Env } from '../types.ts';
+import { releaseReservation } from '../middleware/limits.ts';
+import { evaluateLanguageScope } from '../providers/language_scope.ts';
+import { POLICY_VERSION } from '../providers/claude.ts';
+import { usageToCents } from '../providers/pricing.ts';
+import type {
+  AnalyzeOutput,
+  AnalyzeProvider,
+  UsageRecord,
+} from '../providers/types.ts';
+import {
+  type ModelAssessment,
+  ModelAssessmentSchema,
+  type RiskReport,
+  RiskReportSchema,
+} from '../schemas/risk_report.ts';
+import { normaliseHost, redactSnippet } from './sanitize.ts';
+
+// --- user-facing Hebrew constants --------------------------------------------
+
+// The language-scope sentence is defined in content/limitations.ts (the stable
+// import site for the T111 client parity test) and re-exported here so route
+// callers keep one import.
+export {
+  LANGUAGE_SCOPE_LIMITATION_HE,
+  LANGUAGE_SCOPE_LIMITATION_KEY,
+};
+
+// T044: wording for a residual refusal. It must NOT reveal that the upstream
+// model refused — telling an attacker what triggers a refusal helps them.
+const UNEVALUATED_REASON_HE = 'לא ניתן היה להעריך את ההודעה הזאת.';
+const UNEVALUATED_ACTION_HE =
+  'אמתו את הפנייה בערוץ רשמי ועצמאי לפני כל פעולה.';
+const UNEVALUATED_LIMITATION_HE =
+  'השירות לא הצליח להעריך את ההודעה הזאת, ולכן אין קביעה לגבי רמת הסיכון.';
+
+// --- handler -----------------------------------------------------------------
+
+/// Runs the analysis and returns the `RiskReport` response.
+export async function handleAnalyze(
+  app: RequestContext,
+  request: Request,
+  env: Env,
+  exec: ExecutionContext,
+  provider: AnalyzeProvider,
+): Promise<Response> {
+  const body = app.body;
+  if (body === undefined) {
+    // Unreachable via the wired chain; validation runs before this stage.
+    throw new ApiError('INTERNAL', 'Request body was not validated.');
+  }
+
+  const usage: UsageRecord[] = [];
+  const { reservation } = app;
+  let output: AnalyzeOutput;
+
+  try {
+    output = await provider.analyzeText({
+      requestId: body.requestId,
+      text: body.text,
+      signal: request.signal,
+      usageSink: (record) => usage.push(record),
+    });
+  } catch (error) {
+    throw mapProviderError(error, request.signal);
+  } finally {
+    // Exactly one settle per reservation, whatever happened above. `usage`
+    // is complete here: the provider pushes each attempt's record before it
+    // returns or throws, so partial failures still bill what they consumed.
+    if (reservation !== undefined) {
+      exec.waitUntil(
+        releaseReservation(env, reservation, usageToCents(usage)),
+      );
+    }
+  }
+
+  const report = buildReport(body.requestId, body.text, output);
+  return new Response(JSON.stringify(report), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+/// Maps any upstream failure to a contract error code, never leaking the
+/// underlying message (it can quote the request or the provider's response).
+function mapProviderError(error: unknown, signal: AbortSignal): ApiError {
+  if (error instanceof ApiError) {
+    return error; // e.g. the T046 input-ceiling BAD_REQUEST.
+  }
+  if (signal.aborted) {
+    // The client closed the connection — the only cancellation channel.
+    return new ApiError('CANCELLED', 'Client closed the connection.');
+  }
+  if (isAbortLike(error)) {
+    return new ApiError(
+      'UPSTREAM_TIMEOUT',
+      'Upstream call exceeded its time budget.',
+    );
+  }
+  return new ApiError('UPSTREAM_ERROR', 'Upstream model call failed.');
+}
+
+function isAbortLike(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return (
+    error.name === 'AbortError' ||
+    error.name === 'TimeoutError' ||
+    error.name === 'APIUserAbortError'
+  );
+}
+
+/// Validates the model's assessment, applies the language-scope net, sanitises
+/// the model-authored fields, and stamps the server-authoritative ones.
+function buildReport(
+  requestId: string,
+  text: string,
+  output: AnalyzeOutput,
+): RiskReport {
+  const assessment = output.refused
+    ? refusalAssessment()
+    : parseAssessment(output.report);
+
+  const scoped = applyLanguageScope(assessment, text);
+  const sanitised = sanitiseAssessment(scoped);
+
+  const final = RiskReportSchema.safeParse({
+    ...sanitised,
+    requestId,
+    modelVersion: output.modelVersion,
+    policyVersion: POLICY_VERSION,
+    analyzedAt: new Date().toISOString(),
+  });
+  if (!final.success) {
+    throw new ApiError(
+      'SCHEMA_INVALID',
+      'Analysis result failed final validation.',
+    );
+  }
+  return final.data;
+}
+
+/// Strictly validates the model-authored fields. Any missing field, bad enum
+/// value, or invented key (a numeric `probability`, a forged `analyzedAt`, …)
+/// is a failure — never a report (NFR-12).
+function parseAssessment(raw: unknown): ModelAssessment {
+  const parsed = ModelAssessmentSchema.safeParse(raw);
+  if (!parsed.success) {
+    // No issue details: they can quote the submitted text back.
+    throw new ApiError(
+      'SCHEMA_INVALID',
+      'Upstream returned a report that failed validation.',
+    );
+  }
+  return parsed.data;
+}
+
+/// T044: a residual refusal becomes an honest `unknown`, not an error and
+/// never a confident verdict.
+function refusalAssessment(): ModelAssessment {
+  return {
+    riskLevel: 'unknown',
+    reasons: [{ category: 'other', text: UNEVALUATED_REASON_HE }],
+    recommendedActions: [UNEVALUATED_ACTION_HE],
+    limitations: [UNEVALUATED_LIMITATION_HE],
+    urlFindings: [],
+  };
+}
+
+/// T102: surface the FR-016 language limitation and force `unknown`.
+///
+/// Two independent triggers: the model already reported the caveat, or the
+/// server-side Unicode script net fired. The limitation is appended only once
+/// and the array is kept within its 6-entry bound.
+function applyLanguageScope(
+  assessment: ModelAssessment,
+  text: string,
+): ModelAssessment {
+  const existing = assessment.limitations ?? [];
+  const modelReported = existing.includes(LANGUAGE_SCOPE_LIMITATION_HE);
+  const net = evaluateLanguageScope(text);
+
+  if (!modelReported && !net.shouldOverrideToUnknown) {
+    return assessment;
+  }
+
+  const limitations = modelReported
+    ? existing
+    : [...existing.slice(0, 5), LANGUAGE_SCOPE_LIMITATION_HE];
+
+  return { ...assessment, riskLevel: 'unknown', limitations };
+}
+
+/// Redacts evidence snippets and forces URL findings to inert bare hostnames.
+function sanitiseAssessment(assessment: ModelAssessment): ModelAssessment {
+  const reasons = assessment.reasons.map((reason) =>
+    reason.evidenceSnippet === undefined
+      ? reason
+      : { ...reason, evidenceSnippet: redactSnippet(reason.evidenceSnippet) },
+  );
+
+  if (assessment.urlFindings === undefined) {
+    return { ...assessment, reasons };
+  }
+  const urlFindings = assessment.urlFindings.map((finding) => ({
+    ...finding,
+    host: normaliseHost(finding.host),
+  }));
+  return { ...assessment, reasons, urlFindings };
+}

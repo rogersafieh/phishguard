@@ -10,10 +10,13 @@
 import type { Env } from '../types.ts';
 import { ApiError } from '../errors.ts';
 import type { LimitDecision } from '../durable/sliding_window.ts';
+import { MAX_COST_CENTS } from '../providers/budget.ts';
 
-/// Worst-case cost of one analyse (Haiku primary + Sonnet retry on refusal):
-/// $0.0383 rounded up to the next cent (research §10 / §11.2).
-export const MAX_COST_CENTS = 4;
+/// Worst-case cost of one analyse (Haiku primary + Sonnet retry on refusal),
+/// rounded up to the next cent. DERIVED in providers/budget.ts from the text
+/// cap, `max_tokens` and the published rates — never hand-tuned here, because
+/// under-reserving lets settled spend exceed the configured daily ceiling.
+export { MAX_COST_CENTS };
 
 /// Opaque handle returned on success; T043 reconciles against it after the
 /// upstream call completes, fails, or is cancelled.

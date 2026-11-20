@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockProvider } from '../src/providers/mock.ts';
 import type { UsageRecord } from '../src/providers/types.ts';
-import { RiskReportSchema } from '../src/schemas/risk_report.ts';
+import { ModelAssessmentSchema } from '../src/schemas/risk_report.ts';
 
 function freshSignal(): AbortSignal {
   return new AbortController().signal;
@@ -21,7 +21,10 @@ describe('createMockProvider', () => {
     });
 
     assert.equal(out.refused, false);
-    assert.equal(RiskReportSchema.safeParse(out.report).success, true);
+    // The provider returns the MODEL-authored fields only; the route stamps
+    // requestId / modelVersion / policyVersion / analyzedAt itself.
+    assert.equal(ModelAssessmentSchema.safeParse(out.report).success, true);
+    assert.equal(out.modelVersion, 'claude-haiku-5-5');
     assert.equal(usage.length, 1);
     assert.ok(usage[0]!.inputTokens > 0);
   });

@@ -23,12 +23,15 @@ export interface AnalyzeInput {
 }
 
 export interface AnalyzeOutput {
-  /// Raw structured tool output; validated against RiskReportSchema (T036) by
-  /// the caller — never trusted as a report until it passes (NFR-12).
+  /// Raw structured tool output; validated against ModelAssessmentSchema (T036)
+  /// by the caller — never trusted as a report until it passes (NFR-12).
   report: unknown;
   /// True when every attempt was refused by the safety classifier. The caller
   /// then synthesises an `unknown` RiskReport rather than an error (research §10).
   refused: boolean;
+  /// Opaque id of the model that actually served the result, for the report's
+  /// server-stamped `modelVersion`.
+  modelVersion: string;
 }
 
 /// A text-analysis provider. Implementations MUST NOT log request/response
