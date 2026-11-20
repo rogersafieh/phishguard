@@ -22,14 +22,12 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
     - "lib/l10n/app_localizations*.dart"
-    # TEMPORARY (Phase 1 only): the default `flutter create` scaffolding below
-    # trips very_good_analysis. These two files are replaced by real code in
-    # Phase 2 (main.dart -> T017, app.dart -> T018; widget_test.dart retired in
-    # favour of the T067+ widget tests). Remove these two excludes when Phase 2
-    # rewrites them so the real entry point is fully linted.
-    - lib/main.dart
-    - test/widget_test.dart
 
 linter:
   rules:
-    # (Project-specific rule overrides go here with an inline justification.)
+    # Dart 3.13 stylistic lint promoting a newer terse constructor-declaration
+    # syntax (omitting the class name). We keep the explicit, universally-clear
+    # `const ClassName()` form for readability and portability. Disabled
+    # project-wide with this justification, per T003 (project overrides require
+    # an inline reason).
+    unnecessary_type_name_in_constructor: false
