@@ -1,0 +1,7 @@
+# Flutter localization generation config.
+# Must live at the project root for `flutter.generate: true` to detect it.
+# Hebrew (he) is the primary/template locale; English (en) is secondary.
+arb-dir: lib/l10n
+template-arb-file: app_he.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations

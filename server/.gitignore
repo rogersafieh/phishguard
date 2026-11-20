@@ -1,0 +1,9 @@
+# PhishGuard proxy Worker — ignored artefacts and local secrets.
+node_modules/
+.wrangler/
+dist/
+
+# Local secrets — NEVER commit. Only .dev.vars.example is tracked.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

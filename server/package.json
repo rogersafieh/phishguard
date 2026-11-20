@@ -1,0 +1,25 @@
+{
+  "name": "phishguard-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PhishGuard AI HTTPS proxy (Cloudflare Worker). Fronts the AI provider; provider keys live only in Worker secrets. See specs/001-text-paste-analysis/.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.11.0",
+    "itty-router": "^5.0.24",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261119.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.165.0"
+  }
+}

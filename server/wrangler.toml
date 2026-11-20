@@ -1,0 +1,32 @@
+name = "phishguard-proxy"
+main = "src/index.ts"
+
+# Pinned per research.md §12: 2026-11-17 (or later) is required for reliable
+# AbortSignal propagation into sub-fetches and AbortSignal.timeout().
+compatibility_date = "2026-11-17"
+
+# nodejs_compat is required by the Anthropic SDK.
+compatibility_flags = ["nodejs_compat"]
+
+# --- Phase 2 (T042) wires the Durable Object bindings + [[migrations]] here ---
+# Placeholders only; do NOT uncomment until the DO classes exist (T038-T040):
+#
+# [[durable_objects.bindings]]
+# name = "INSTALL_LIMITER"
+# class_name = "InstallRateLimiter"
+#
+# [[durable_objects.bindings]]
+# name = "IP_LIMITER"
+# class_name = "IpRateLimiter"
+#
+# [[durable_objects.bindings]]
+# name = "COST_CEILING"
+# class_name = "CostCeiling"
+#
+# [[migrations]]
+# tag = "v1"
+# new_classes = ["InstallRateLimiter", "IpRateLimiter", "CostCeiling"]
+#
+# --- Phase N (T097) adds the hourly cost-alert cron trigger here ---
+# [triggers]
+# crons = ["0 * * * *"]
