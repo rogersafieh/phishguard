@@ -34,6 +34,10 @@ String maskPhone(String input) => input.replaceAllMapped(
       },
     );
 
+/// Contract bound on a reason's evidence quote
+/// (`data-model.md: RiskReason.evidenceSnippet`).
+const int kMaxEvidenceSnippetLength = 120;
+
 /// Truncates [input] to at most [maxLen] characters, appending a single
 /// ellipsis when truncation occurs. [maxLen] must be positive.
 String truncateSnippet(String input, int maxLen) {

@@ -1,0 +1,307 @@
+// T071 + T109: the full cold-launch journey, on a device.
+//
+// HOW TO RUN: `flutter test integration_test -d <device>` with a connected
+// Android device or emulator. These are NOT part of the headless
+// `flutter test` run.
+//
+// The api is stubbed, so no network call and no Anthropic key are involved.
+//
+// What this adds over the widget tests: it exercises one continuous
+// navigation stack from a cold launch, which is where a route-level mistake
+// (a lost provider scope, a shell that swallows a push) would show up.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:phishguard/app.dart';
+import 'package:phishguard/core/errors/app_error.dart';
+import 'package:phishguard/data/analysis/analysis_api.dart';
+import 'package:phishguard/data/analysis/install_token.dart';
+import 'package:phishguard/data/connectivity/connectivity_service.dart';
+import 'package:phishguard/domain/analysis/pasted_message.dart';
+import 'package:phishguard/l10n/app_localizations.dart';
+import 'package:phishguard/l10n/app_localizations_he.dart';
+
+import '../test/support/harness.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  final AppLocalizations l10n = AppLocalizationsHe();
+  const pasted = 'דחוף! החבילה שלך ממתינה. אמת את פרטי התשלום בקישור.';
+
+  Future<FakeAnalysisApi> launch(
+    WidgetTester tester, {
+    FakeAnalysisApi? api,
+    bool online = true,
+  }) async {
+    final fake = api ?? FakeAnalysisApi();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          analysisApiProvider.overrideWithValue(fake),
+          installTokenProvider.overrideWith((ref) async => 'a' * 40),
+          connectivityServiceProvider
+              .overrideWithValue(FakeConnectivityService(online: online)),
+        ],
+        // A fresh router per test: these all run in one isolate, and a
+        // GoRouter owns its navigation history, so reusing the app-wide one
+        // would start each test wherever the previous one finished instead of
+        // cold-launching at /home.
+        child: PhishGuardApp(router: createAppRouter()),
+      ),
+    );
+    // Belt and braces: these tests share one app process, so a fake left
+    // parked on an uncompleted gate would strand a future across tests.
+    addTearDown(() {
+      final gate = fake.gate;
+      if (gate != null && !gate.isCompleted) {
+        gate.complete();
+      }
+    });
+
+    await tester.pumpAndSettle();
+    return fake;
+  }
+
+  Future<void> tapLabel(WidgetTester tester, String label) async {
+    final finder = find.text(label);
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('cold launch → home → input → consent → confirm → report',
+      (tester) async {
+    final api = await launch(tester);
+
+    // S01 Home.
+    expect(find.text(l10n.homeTitle), findsOneWidget);
+    await tapLabel(tester, l10n.homeStartAction);
+
+    // S02 Input.
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), pasted);
+    await tester.pumpAndSettle();
+    expect(api.sentBodies, isEmpty);
+    await tapLabel(tester, l10n.inputContinueAction);
+
+    // S02b Consent: the exact text, and still nothing sent.
+    expect(find.text(l10n.consentRedactionHint), findsOneWidget);
+    expect(api.sentBodies, isEmpty);
+    await tapLabel(tester, l10n.consentConfirmAction);
+
+    // S03 Report: exactly one upload, carrying exactly the consented text.
+    expect(api.sentTexts, <String>[pasted]);
+    expect(find.text(l10n.riskLevelHigh), findsOneWidget);
+
+    // FR-007: the default report view does NOT contain the pasted text.
+    expect(find.textContaining(pasted), findsNothing);
+
+    // …but the modal does.
+    await tapLabel(tester, l10n.reportViewTextAction);
+    expect(find.text(pasted), findsOneWidget);
+  });
+
+  // T109: the length boundary, end to end.
+  group('character-limit boundary', () {
+    for (final length in <int>[4999, kMaxPastedTextLength]) {
+      testWidgets('$length characters proceed through the normal flow',
+          (tester) async {
+        final api = await launch(tester);
+        await tapLabel(tester, l10n.homeStartAction);
+
+        await tester.enterText(find.byType(TextField), 'א' * length);
+        await tester.pumpAndSettle();
+        await tapLabel(tester, l10n.inputContinueAction);
+        await tapLabel(tester, l10n.consentConfirmAction);
+
+        expect(api.sentBodies, hasLength(1));
+        expect(api.sentTexts.single.length, length);
+      });
+    }
+
+    testWidgets('${kMaxPastedTextLength + 1} characters are rejected at the '
+        'UI gate before any network call', (tester) async {
+      final api = await launch(tester);
+      await tapLabel(tester, l10n.homeStartAction);
+
+      await tester.enterText(
+        find.byType(TextField),
+        'א' * (kMaxPastedTextLength + 1),
+      );
+      await tester.pumpAndSettle();
+
+      final action = find.widgetWithText(
+        FilledButton,
+        l10n.inputContinueAction,
+      );
+      expect(tester.widget<FilledButton>(action).onPressed, isNull);
+
+      await tester.tap(action, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      // Never reached the consent step, never reached the network.
+      expect(find.text(l10n.consentRedactionHint), findsNothing);
+      expect(api.sentBodies, isEmpty);
+    });
+  });
+
+  // On-device verification of the behaviours the widget tests cover
+  // headlessly. Re-checked here because RTL shaping, real gesture dispatch and
+  // real platform channels only exist on a device.
+  group('on-device behaviour', () {
+    /// Walks home → input → consent with [text] typed.
+    Future<void> reachConsent(
+      WidgetTester tester, {
+      String text = pasted,
+    }) async {
+      await tapLabel(tester, l10n.homeStartAction);
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, l10n.inputContinueAction);
+    }
+
+    testWidgets('lays out right-to-left in Hebrew', (tester) async {
+      await launch(tester);
+
+      final element = tester.element(find.text(l10n.homeStartAction));
+      expect(Directionality.of(element), TextDirection.rtl);
+      expect(Localizations.localeOf(element).languageCode, 'he');
+    });
+
+    testWidgets('offline blocks confirmation and sends nothing',
+        (tester) async {
+      final api = await launch(tester, online: false);
+
+      // Home sits outside the offline shell by design, so the banner appears
+      // once the user reaches the compose screens (T060).
+      await tapLabel(tester, l10n.homeStartAction);
+      expect(find.text(l10n.offlineBannerTitle), findsOneWidget);
+
+      // Composition still works with no network (FR-015).
+      await tester.enterText(find.byType(TextField), pasted);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, l10n.inputContinueAction);
+
+      expect(find.text(l10n.offlineConfirmBlocked), findsOneWidget);
+      final confirm = find.widgetWithText(
+        FilledButton,
+        l10n.consentConfirmAction,
+      );
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+      await tester.tap(confirm, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(api.sentBodies, isEmpty);
+    });
+
+    testWidgets('a suspicious URL renders as inert text', (tester) async {
+      final api = FakeAnalysisApi()
+        ..response = validReportJson(
+          urlFindings: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'host': 'isr-post-delivery.co',
+              'flags': <String>['look_alike_domain'],
+              'limits': <String>[],
+            },
+          ],
+        );
+      await launch(tester, api: api);
+      await reachConsent(tester);
+      await tapLabel(tester, l10n.consentConfirmAction);
+
+      final host = find.textContaining('isr-post-delivery.co');
+      expect(host, findsOneWidget);
+
+      // Not tappable, and not wrapped in anything that could open it.
+      expect(
+        find.ancestor(of: host, matching: find.byType(InkWell)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: host, matching: find.byType(GestureDetector)),
+        findsNothing,
+      );
+      for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+        rich.text.visitChildren((span) {
+          if (span is TextSpan) {
+            expect(span.recognizer, isNull, reason: span.text);
+          }
+          return true;
+        });
+      }
+    });
+
+    testWidgets('an unknown verdict offers reanalyse, never retry',
+        (tester) async {
+      final api = FakeAnalysisApi()
+        ..response = validReportJson(riskLevel: 'unknown');
+      await launch(tester, api: api);
+      await reachConsent(tester);
+      await tapLabel(tester, l10n.consentConfirmAction);
+
+      expect(find.text(l10n.riskLevelUnknown), findsOneWidget);
+      expect(find.text(l10n.reportEditAndReanalyzeAction), findsOneWidget);
+      expect(find.text(l10n.failureRetryAction), findsNothing);
+    });
+
+    testWidgets('a failure shows no risk level and keeps the text',
+        (tester) async {
+      final api = FakeAnalysisApi()..error = const NetworkError();
+      await launch(tester, api: api);
+      await reachConsent(tester);
+      await tapLabel(tester, l10n.consentConfirmAction);
+
+      expect(find.text(l10n.failureTitle), findsWidgets);
+      expect(find.text(l10n.failureNetwork), findsOneWidget);
+      expect(find.text(l10n.riskLevelHigh), findsNothing);
+
+      // "Edit the text" returns to the input with the text preserved.
+      await tapLabel(tester, l10n.failureEditAction);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        pasted,
+      );
+    });
+
+    testWidgets('leaving the flow resets the stack and drops the text',
+        (tester) async {
+      await launch(tester);
+      await reachConsent(tester);
+      await tapLabel(tester, l10n.consentConfirmAction);
+
+      await tapLabel(tester, l10n.reportBackHomeAction);
+      expect(find.text(l10n.homeStartAction), findsOneWidget);
+
+      // Back on the input screen, the previous message is gone.
+      await tapLabel(tester, l10n.homeStartAction);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        isEmpty,
+      );
+    });
+
+    // NOT COVERED HERE: cancelling a request that is genuinely in flight.
+    //
+    // Such a test needs a gated request so the attempt is still pending when
+    // cancel is tapped, which means tapping while the progress spinner is
+    // animating and therefore never settling. On this binding that reliably
+    // left the suite unable to terminate: every assertion passed (+10) but
+    // the run never reached `tearDownAll`, so the process hung. Three fixes
+    // were tried and all three only moved the hang — ordering it last (hang
+    // moved from the following test to teardown), making FakeAnalysisApi
+    // honour the CancelToken as Dio does (kept — it is a genuine improvement
+    // the headless tests use), and settling at the end of the test. A test
+    // that passes but wedges the suite is worse than no test, so it is out.
+    //
+    // Cancellation is fully covered headlessly instead:
+    //   - test/unit/analysis_service_cancel_test.dart (T113): single-flight,
+    //     cancel, late-response drop after cancellation, supersession;
+    //   - test/widget/report_screen_test.dart: the cancelled view's honest
+    //     best-effort wording and the absence of any verdict;
+    //   - test/unit/analysis_service_test.dart (T066): the state machine.
+  });
+}

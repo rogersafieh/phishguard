@@ -7,16 +7,39 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phishguard/features/home/home_screen.dart';
+import 'package:phishguard/features/input/consent_step.dart';
+import 'package:phishguard/features/input/input_screen.dart';
+import 'package:phishguard/features/input/offline_indicator.dart';
+import 'package:phishguard/features/report/report_screen.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
 /// Seed colour for the Material 3 scheme. Chosen for AA contrast on light
 /// surfaces; the full palette is derived by [ColorScheme.fromSeed].
 const Color _seedColor = Color(0xFF1565C0);
 
+/// The app's theme.
+///
+/// Exposed so the accessibility tests (T104–T106) measure contrast against
+/// the palette the app actually ships, not a default test theme.
+final ThemeData appTheme = ThemeData(
+  useMaterial3: true,
+  colorScheme: ColorScheme.fromSeed(seedColor: _seedColor),
+);
+
 /// The root widget of PhishGuard AI.
 class PhishGuardApp extends StatelessWidget {
   /// Creates the root app widget.
-  const PhishGuardApp({super.key});
+  ///
+  /// [router] defaults to the single app-wide [appRouter], which is what the
+  /// running app uses. It is injectable because a `GoRouter` owns its
+  /// navigation history: a test that mounts this widget twice in one isolate
+  /// would otherwise inherit the previous run's stack instead of starting
+  /// cold. Pass `createAppRouter()` for a fresh history.
+  const PhishGuardApp({super.key, this.router});
+
+  /// The router to drive, or `null` for the app-wide one.
+  final GoRouter? router;
 
   @override
   Widget build(BuildContext context) {
@@ -26,11 +49,8 @@ class PhishGuardApp extends StatelessWidget {
       locale: const Locale('he'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: _seedColor),
-      ),
-      routerConfig: _appRouter,
+      theme: appTheme,
+      routerConfig: router ?? appRouter,
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
@@ -39,29 +59,61 @@ class PhishGuardApp extends StatelessWidget {
   }
 }
 
-/// Application router.
+/// Builds the router for the paste → report flow.
 ///
-/// Phase 2 foundation: a single placeholder route so `MaterialApp.router`
-/// has a valid config. Phase 3 replaces this with the real Home/Input/Report
-/// routes and the offline-indicator shell (tasks T049/T052/T055/T060).
-final GoRouter _appRouter = GoRouter(
-  routes: <RouteBase>[
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const _FoundationPlaceholder(),
-    ),
-  ],
-);
+/// `/input` and `/consent` sit inside a shell (T060) that draws the offline
+/// indicator ABOVE the routed screen in a [Column], never on top of it, so the
+/// banner can never cover the paste field or the primary action (FR-015).
+/// `/report` is outside the shell: once a request is in flight, a connectivity
+/// banner would add nothing the failure state does not already explain.
+///
+/// A factory rather than a single global so each test gets a router with its
+/// own navigation history, starting at [initialLocation].
+GoRouter createAppRouter({String initialLocation = '/home'}) => GoRouter(
+      initialLocation: initialLocation,
+      routes: <RouteBase>[
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => const HomeScreen(),
+        ),
+        ShellRoute(
+          builder: (context, state, child) => ComposeShell(child: child),
+          routes: <RouteBase>[
+            GoRoute(
+              path: '/input',
+              builder: (context, state) => const InputScreen(),
+            ),
+            GoRoute(
+              path: '/consent',
+              builder: (context, state) => const ConsentStep(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/report',
+          builder: (context, state) => const ReportScreen(),
+        ),
+      ],
+    );
 
-/// Temporary placeholder shown by the foundation router. Not a user-facing
-/// feature; replaced by the Home screen in Phase 3.
-class _FoundationPlaceholder extends StatelessWidget {
-  const _FoundationPlaceholder();
+/// The application's router instance.
+final GoRouter appRouter = createAppRouter();
+
+/// Stacks the offline indicator above the compose screens.
+class ComposeShell extends StatelessWidget {
+  /// Creates a [ComposeShell] around [child].
+  const ComposeShell({required this.child, super.key});
+
+  /// The routed compose screen.
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: Text('PhishGuard AI')),
+    return Column(
+      children: <Widget>[
+        const OfflineIndicator(),
+        Expanded(child: child),
+      ],
     );
   }
 }

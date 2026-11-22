@@ -49,6 +49,11 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   freezed: ^4.0.3
+  # Device/emulator-driven end-to-end tests (T071, T109). Run with
+  # `flutter test integration_test` against a connected device; they are NOT
+  # part of the headless `flutter test` run.
+  integration_test:
+    sdk: flutter
   json_serializable: ^6.15.2
   mocktail: ^1.0.5
   very_good_analysis: ^11.0.0

@@ -2,6 +2,35 @@
 /// analyze request/error shapes. These are wire types only: `riskLevel` stays
 /// a raw `String` here and is converted to the domain enum in the mapping
 /// layer (`risk_report.dart`), keeping JSON concerns out of the domain.
+///
+/// PRIVACY: `toString()` IS A LEAK CHANNEL. Freezed generates a `toString`
+/// that interpolates every field, so the default implementation on the DTOs
+/// below would print the user's pasted message, an evidence quote from it, or
+/// a hostname taken out of it. Nothing in the app interpolates a DTO today,
+/// but `toString` is what any future log line, exception message, crash
+/// reporter or debugger inspection reaches for — and by then the leak is
+/// silent (NFR-07, Constitution VI).
+///
+/// So every DTO that can carry user content declares
+/// `@Freezed(toStringOverride: false)`. No `toString` is generated for it and
+/// none is written by hand, so these types fall back to `Object.toString()`
+/// and render as `Instance of '_AnalyzeRequest'` — no field is interpolated
+/// at all.
+///
+/// That is deliberately stronger than a hand-redacted `toString`: there is no
+/// field list to keep in sync, so adding a sensitive field later cannot
+/// reintroduce the leak. Debug output is correspondingly opaque; read the
+/// specific field you need instead of printing the object. (A hand-written
+/// `toString` on the class body would not help anyway — Freezed generates the
+/// concrete class with `implements`, not `extends`, so the instance you hold
+/// never inherits it.)
+///
+/// `toStringOverride` affects ONLY `toString`: `fromJson`/`toJson`, `==`,
+/// `hashCode` and `copyWith` are generated exactly as before.
+///
+/// `test/unit/dto_tostring_test.dart` locks this down and survives
+/// regeneration: drop the annotation and Freezed puts the leaky `toString`
+/// back, and those tests fail immediately.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -14,7 +43,7 @@ part 'analysis_dtos.g.dart';
 /// `data-model.md` §1.7: `text` 1–5000 and not whitespace-only;
 /// `requestId` a UUIDv4; `localeHint` ISO 639-1, advisory only (FR-016),
 /// default `he`; `clientVersion` semver.
-@freezed
+@Freezed(toStringOverride: false)
 abstract class AnalyzeRequest with _$AnalyzeRequest {
   /// Creates an [AnalyzeRequest].
   const factory AnalyzeRequest({
@@ -30,7 +59,7 @@ abstract class AnalyzeRequest with _$AnalyzeRequest {
 }
 
 /// Success response for `POST /v1/analyze` (the raw risk report).
-@freezed
+@Freezed(toStringOverride: false)
 abstract class AnalyzeResponse with _$AnalyzeResponse {
   /// Creates an [AnalyzeResponse].
   const factory AnalyzeResponse({
@@ -51,7 +80,7 @@ abstract class AnalyzeResponse with _$AnalyzeResponse {
 }
 
 /// One reason entry inside a risk report (`data-model.md` §1.5).
-@freezed
+@Freezed(toStringOverride: false)
 abstract class RiskReasonDto with _$RiskReasonDto {
   /// Creates a [RiskReasonDto].
   const factory RiskReasonDto({
@@ -66,7 +95,7 @@ abstract class RiskReasonDto with _$RiskReasonDto {
 }
 
 /// One URL finding inside a risk report (`data-model.md` §1.6).
-@freezed
+@Freezed(toStringOverride: false)
 abstract class UrlFindingDto with _$UrlFindingDto {
   /// Creates a [UrlFindingDto].
   const factory UrlFindingDto({
@@ -81,7 +110,10 @@ abstract class UrlFindingDto with _$UrlFindingDto {
 }
 
 /// Error envelope wrapper returned for any non-2xx response.
-@freezed
+// Suppressed too, so the rule for this file is uniform and auditable: NO DTO
+// here generates a `toString`. The envelope carries no text itself, but a
+// field added later would otherwise start printing.
+@Freezed(toStringOverride: false)
 abstract class ErrorEnvelopeDto with _$ErrorEnvelopeDto {
   /// Creates an [ErrorEnvelopeDto].
   const factory ErrorEnvelopeDto({
@@ -94,7 +126,7 @@ abstract class ErrorEnvelopeDto with _$ErrorEnvelopeDto {
 }
 
 /// The `error` body inside an [ErrorEnvelopeDto] (see `contracts/errors.md`).
-@freezed
+@Freezed(toStringOverride: false)
 abstract class ErrorBodyDto with _$ErrorBodyDto {
   /// Creates an [ErrorBodyDto].
   const factory ErrorBodyDto({
