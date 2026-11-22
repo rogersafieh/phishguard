@@ -37,7 +37,8 @@ import {
   type RiskReport,
   RiskReportSchema,
 } from '../schemas/risk_report.ts';
-import { normaliseHost, redactSnippet } from './sanitize.ts';
+import { maskSensitiveValues } from './mask.ts';
+import { normaliseHost } from './sanitize.ts';
 
 // --- user-facing Hebrew constants --------------------------------------------
 
@@ -215,20 +216,49 @@ function applyLanguageScope(
   return { ...assessment, riskLevel: 'unknown', limitations };
 }
 
-/// Redacts evidence snippets and forces URL findings to inert bare hostnames.
+/// Applies the T117 masking policy to every human-readable field the MODEL
+/// authored, and forces URL findings to inert bare hostnames.
+///
+/// This runs before the report is validated and serialised, so nothing the
+/// model wrote reaches the client unmasked. Every model-authored prose field
+/// is covered — `reasons[].text` and `evidenceSnippet`, `recommendedActions`,
+/// `limitations`, and a finding's `limits` — because a model that quotes a
+/// one-time code into its reason sentence leaks it just as surely as one that
+/// puts it in an evidence quote.
+///
+/// `host` is deliberately NOT masked: digits are legitimate in a domain, and
+/// mangling one would destroy the look-alike signal the finding exists to
+/// report. It is instead constrained to a bare lowercase hostname by
+/// [normaliseHost], which is what keeps it inert.
+///
+/// Masking is length-preserving, so every schema bound still holds (see
+/// mask.ts).
 function sanitiseAssessment(assessment: ModelAssessment): ModelAssessment {
-  const reasons = assessment.reasons.map((reason) =>
-    reason.evidenceSnippet === undefined
-      ? reason
-      : { ...reason, evidenceSnippet: redactSnippet(reason.evidenceSnippet) },
-  );
+  const reasons = assessment.reasons.map((reason) => ({
+    ...reason,
+    text: maskSensitiveValues(reason.text),
+    ...(reason.evidenceSnippet === undefined
+      ? {}
+      : { evidenceSnippet: maskSensitiveValues(reason.evidenceSnippet) }),
+  }));
 
-  if (assessment.urlFindings === undefined) {
-    return { ...assessment, reasons };
-  }
-  const urlFindings = assessment.urlFindings.map((finding) => ({
+  const recommendedActions =
+      assessment.recommendedActions.map(maskSensitiveValues);
+  const limitations = assessment.limitations?.map(maskSensitiveValues);
+
+  const urlFindings = assessment.urlFindings?.map((finding) => ({
     ...finding,
     host: normaliseHost(finding.host),
+    ...(finding.limits === undefined
+      ? {}
+      : { limits: finding.limits.map(maskSensitiveValues) }),
   }));
-  return { ...assessment, reasons, urlFindings };
+
+  return {
+    ...assessment,
+    reasons,
+    recommendedActions,
+    ...(limitations === undefined ? {} : { limitations }),
+    ...(urlFindings === undefined ? {} : { urlFindings }),
+  };
 }

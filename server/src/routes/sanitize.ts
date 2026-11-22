@@ -8,10 +8,12 @@
 //     emit something that looks like a navigable URL in the first place.
 //  2. `RiskReason.evidenceSnippet` is a quote from the submitted message, and
 //     risk-report.schema.json requires the server to have redacted PII from it
-//     before returning it. We mask long digit runs (card numbers, OTPs, phone
-//     numbers), mirroring the client's maskDigits intent.
+//     before returning it. That masking is now one shared policy applied to
+//     EVERY model-authored prose field, and lives in mask.ts (T117); this file
+//     keeps `redactSnippet` only as the snippet-shaped entry point to it.
 
 import { ApiError } from '../errors.ts';
+import { maskSensitiveValues } from './mask.ts';
 
 // A bare hostname: dot-separated labels, letters/digits/hyphen only.
 const BARE_HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
@@ -33,8 +35,12 @@ export function normaliseHost(host: string): string {
   return lowered;
 }
 
-/// Masks runs of 4 or more digits so card numbers, OTPs and phone numbers
-/// cannot survive inside an evidence snippet.
+/// Masks sensitive values in an evidence snippet so card numbers, OTPs and
+/// phone numbers cannot survive inside it.
+///
+/// Delegates to the single shared policy in mask.ts (T117) — the same one the
+/// route applies to every other model-authored prose field — so a snippet and
+/// a reason sentence can never be sanitised to different standards.
 export function redactSnippet(snippet: string): string {
-  return snippet.replace(/\d{4,}/gu, (run) => '•'.repeat(run.length));
+  return maskSensitiveValues(snippet);
 }

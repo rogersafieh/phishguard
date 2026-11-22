@@ -368,6 +368,116 @@ void main() {
       expect(find.text(l10n.riskLevelHigh), findsNothing);
     });
 
+    // T093 (US3): the redacted-OTP flow, end to end on a device.
+    //
+    // Spec scenario US-03.2: editing the preview to remove a sensitive
+    // substring must mean only the edited version is uploaded, and the
+    // report's reasons quote only from the edited text. The server half —
+    // that nothing of the removed code reaches what the server sees, logs or
+    // returns — is `server/test/redaction_flow.test.ts`.
+    group('redacted-OTP flow (T093)', () {
+      // As pasted: a six-digit OTP the user will delete, plus a phone number
+      // they choose to keep.
+      const original =
+          'דחוף! קוד האימות שלך הוא 998877. התקשרו 050-123-4567 לאישור מיד.';
+      // After editing the code out at the consent step.
+      const redacted =
+          'דחוף! קוד האימות שלך הוא . התקשרו 050-123-4567 לאישור מיד.';
+      const otp = '998877';
+
+      /// A report whose evidence quotes only text that survives the edit.
+      Map<String, dynamic> reportQuotingEditedText() => validReportJson(
+            reasons: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'category': 'payment_request',
+                'text': 'ההודעה מבקשת אימות בדחיפות',
+                'evidenceSnippet': 'קוד האימות שלך הוא',
+              },
+            ],
+          );
+
+      /// Pastes [original], deletes the OTP at consent, and confirms.
+      Future<FakeAnalysisApi> redactAndConfirm(WidgetTester tester) async {
+        final api = FakeAnalysisApi()..response = reportQuotingEditedText();
+        await launch(tester, api: api);
+        await tapLabel(tester, l10n.homeStartAction);
+
+        await tester.enterText(find.byType(TextField), original);
+        await tester.pumpAndSettle();
+        await tapLabel(tester, l10n.inputContinueAction);
+
+        // Scenario US-03.1: the preview is the exact text, not a summary.
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller?.text,
+          original,
+        );
+        expect(find.text(l10n.consentRedactionHint), findsOneWidget);
+        expect(api.sentBodies, isEmpty);
+
+        // The user removes the one-time code.
+        await tester.enterText(find.byType(TextField), redacted);
+        await tester.pumpAndSettle();
+        expect(api.sentBodies, isEmpty, reason: 'editing is not consent');
+
+        await tapLabel(tester, l10n.consentConfirmAction);
+        return api;
+      }
+
+      testWidgets('uploads only the edited version', (tester) async {
+        final api = await redactAndConfirm(tester);
+
+        expect(api.sentTexts, <String>[redacted]);
+        expect(api.sentTexts.single, isNot(contains(otp)));
+        expect(api.sentTexts.single, isNot(original));
+      });
+
+      testWidgets('keeps the part of the message the user did not remove',
+          (tester) async {
+        // Redaction is the user's choice, not ours: what they left in must
+        // still be analysed.
+        final api = await redactAndConfirm(tester);
+        expect(api.sentTexts.single, contains('050-123-4567'));
+      });
+
+      testWidgets('the removed code appears nowhere in the request body',
+          (tester) async {
+        final api = await redactAndConfirm(tester);
+        expect(
+          api.sentBodies.single.toString().contains(otp),
+          isFalse,
+          reason: 'no field of the request may carry the removed code',
+        );
+      });
+
+      testWidgets('the report is shown and its reasons quote only edited text',
+          (tester) async {
+        await redactAndConfirm(tester);
+
+        expect(find.text(l10n.riskLevelHigh), findsOneWidget);
+        expect(find.text('ההודעה מבקשת אימות בדחיפות'), findsOneWidget);
+        expect(find.textContaining('קוד האימות שלך הוא'), findsOneWidget);
+      });
+
+      testWidgets('the removed code appears nowhere on the report screen',
+          (tester) async {
+        await redactAndConfirm(tester);
+        expect(find.textContaining(otp), findsNothing);
+      });
+
+      testWidgets('the view-text modal shows what was ANALYSED, not what was '
+          'pasted', (tester) async {
+        // The modal reads live session state, which the consent edit updated.
+        // Showing the original here would tell the user we analysed something
+        // we did not, and would put the code they deleted back on screen.
+        await redactAndConfirm(tester);
+
+        await tapLabel(tester, l10n.reportViewTextAction);
+
+        expect(find.text(redacted), findsOneWidget);
+        expect(find.textContaining(otp), findsNothing);
+      });
+    });
+
     // T088(d): cancelling a request that is genuinely in flight.
     //
     // NEVER CALL pumpAndSettle WHILE THIS SCREEN IS UP. `integration_test`
