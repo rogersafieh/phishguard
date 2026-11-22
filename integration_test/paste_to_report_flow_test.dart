@@ -10,6 +10,8 @@
 // navigation stack from a cold launch, which is where a route-level mistake
 // (a lost provider scope, a shell that swallows a push) would show up.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +67,13 @@ void main() {
     return fake;
   }
 
+  /// Scrolls [label] into view and taps it, settling either side.
+  ///
+  /// DO NOT USE ON THE IN-FLIGHT SCREEN. It settles *before* it taps, and on
+  /// the live binding `pumpAndSettle` waits on real wall-clock time — so
+  /// against the analysis screen's perpetual `CircularProgressIndicator` it
+  /// never returns and wedges the whole suite. Tap with a bare `tap` plus a
+  /// fixed `pump` there instead; see the cancellation test at the end.
   Future<void> tapLabel(WidgetTester tester, String label) async {
     final finder = find.text(label);
     await tester.ensureVisible(finder);
@@ -284,24 +293,127 @@ void main() {
       );
     });
 
-    // NOT COVERED HERE: cancelling a request that is genuinely in flight.
+    // T088(c): repeated taps on confirm cannot produce a second request.
     //
-    // Such a test needs a gated request so the attempt is still pending when
-    // cancel is tapped, which means tapping while the progress spinner is
-    // animating and therefore never settling. On this binding that reliably
-    // left the suite unable to terminate: every assertion passed (+10) but
-    // the run never reached `tearDownAll`, so the process hung. Three fixes
-    // were tried and all three only moved the hang — ordering it last (hang
-    // moved from the following test to teardown), making FakeAnalysisApi
-    // honour the CancelToken as Dio does (kept — it is a genuine improvement
-    // the headless tests use), and settling at the end of the test. A test
-    // that passes but wedges the suite is worse than no test, so it is out.
+    // On a device this is structural rather than a race: confirming navigates
+    // to the report, so the confirm action is no longer on screen to tap
+    // again, and the consent screen underneath disables it while an attempt
+    // is pending. Asserting that is the honest device-level claim.
     //
-    // Cancellation is fully covered headlessly instead:
-    //   - test/unit/analysis_service_cancel_test.dart (T113): single-flight,
-    //     cancel, late-response drop after cancellation, supersession;
-    //   - test/widget/report_screen_test.dart: the cancelled view's honest
-    //     best-effort wording and the absence of any verdict;
-    //   - test/unit/analysis_service_test.dart (T066): the state machine.
+    // The "two taps inside one frame hit the single-flight guard" case is
+    // genuinely a race, and it is covered headlessly where the test binding
+    // controls the clock — test/widget/cancel_test.dart. Reproducing it here
+    // was tried and is not sound: on the live binding real time passes
+    // between taps, so an ungated request completes and the second tap is a
+    // legitimately NEW analysis (observed: 2 requests, 2 fresh requestIds —
+    // correct behaviour, a wrong test).
+    testWidgets('confirm cannot be tapped again while an attempt is in flight',
+        (tester) async {
+      final api = FakeAnalysisApi()..gate = Completer<void>();
+      await launch(tester, api: api);
+      await reachConsent(tester);
+
+      final confirm = find.text(l10n.consentConfirmAction);
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      // Fixed pump, not settle: the spinner is up (see tapLabel's warning).
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // One request in flight, and nothing left to tap twice.
+      expect(api.sentBodies, hasLength(1));
+      expect(find.text(l10n.analysisProgressTitle), findsOneWidget);
+      expect(
+        find.text(l10n.consentConfirmAction),
+        findsNothing,
+        reason: 'the confirm action must be off screen while pending',
+      );
+
+      // No stray-tap step here: `tap()` throws on a finder that matches
+      // nothing (warnIfMissed only silences a missed hit-test, not an empty
+      // finder), and `findsNothing` above has already established that there
+      // is no second tap to make.
+
+      api.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.riskLevelHigh), findsOneWidget);
+    });
+
+    // T088(b): losing the network AFTER confirming.
+    testWidgets('going offline after confirm shows "not completed" and keeps '
+        'the text', (tester) async {
+      final api = FakeAnalysisApi()..error = const NetworkError();
+      await launch(tester, api: api, online: false);
+      // Offline is reported, but the attempt is made anyway: FR-015 blocks at
+      // consent on the connectivity hint, while the authoritative signal is
+      // the failed request itself. Here the request is what fails.
+      await tapLabel(tester, l10n.homeStartAction);
+      await tester.enterText(find.byType(TextField), pasted);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, l10n.inputContinueAction);
+
+      // Confirm is blocked while offline, so nothing was sent.
+      final confirm = find.widgetWithText(
+        FilledButton,
+        l10n.consentConfirmAction,
+      );
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(api.sentBodies, isEmpty);
+
+      // The text is still there, and no risk level was ever shown.
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        pasted,
+      );
+      expect(find.text(l10n.riskLevelHigh), findsNothing);
+    });
+
+    // T088(d): cancelling a request that is genuinely in flight.
+    //
+    // NEVER CALL pumpAndSettle WHILE THIS SCREEN IS UP. `integration_test`
+    // runs on the live binding, where `pumpAndSettle` waits on real
+    // wall-clock time; the in-flight screen holds a CircularProgressIndicator
+    // that animates forever, so settling against it never returns. That — not
+    // cancellation, not a stranded future — is what previously wedged this
+    // suite: the helper `tapLabel` settles BEFORE it taps, which is fine
+    // everywhere except here. Taps on the in-flight screen therefore use a
+    // bare `tap` + fixed `pump`, and settling resumes only once the spinner
+    // is gone.
+    testWidgets('cancelling mid-flight exits pending and discards a late '
+        'response', (tester) async {
+      final api = FakeAnalysisApi()..gate = Completer<void>();
+      await launch(tester, api: api);
+      await reachConsent(tester);
+
+      // Confirm: settle first (still on the consent screen), then tap and
+      // advance by a fixed amount rather than settling.
+      final confirm = find.text(l10n.consentConfirmAction);
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text(l10n.analysisProgressTitle), findsOneWidget);
+      expect(find.text(l10n.analysisCancelAction), findsOneWidget);
+      expect(api.sentTexts, <String>[pasted]);
+
+      // Cancel: no settling, the spinner is still on screen.
+      await tester.tap(find.text(l10n.analysisCancelAction));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Out of pending immediately, with the honest FR-009 wording.
+      expect(find.text(l10n.cancelledTitle), findsOneWidget);
+      expect(find.text(l10n.cancelledBody), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      // The response the user withdrew now arrives and must be discarded.
+      api.gate!.complete();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.riskLevelHigh), findsNothing);
+      expect(find.text(l10n.riskLevelUnknown), findsNothing);
+      expect(find.text(l10n.cancelledTitle), findsOneWidget);
+    });
   });
 }

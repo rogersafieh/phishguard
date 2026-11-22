@@ -33,19 +33,41 @@ export 'package:flutter_riverpod/misc.dart' show Override;
 /// The Hebrew strings, for tests that assert on exact copy.
 final AppLocalizations he = AppLocalizationsHe();
 
-/// A connectivity fake with a fixed, test-controlled state.
+/// A connectivity fake whose state the test drives.
+///
+/// [setOnline] pushes a change through [onlineChanges] so a test can watch the
+/// UI react to going offline and back, not just to a fixed initial state.
+///
+/// A test that constructs one of these should register [dispose] with
+/// `addTearDown`, so the controller never outlives the test — an open stream
+/// is exactly the kind of dangling async work that wedges a device suite.
+/// Fakes created implicitly by [offlineSafeOverrides] keep a fixed state and
+/// are never written to, so they need no teardown.
 class FakeConnectivityService implements ConnectivityService {
   /// Creates a fake reporting [online].
   FakeConnectivityService({this.online = true});
 
-  /// Whether the device should appear connected.
+  /// Whether the device currently appears connected.
   bool online;
+
+  final StreamController<bool> _changes = StreamController<bool>.broadcast();
+
+  /// Reports a connectivity change to every listener.
+  void setOnline({required bool value}) {
+    online = value;
+    if (!_changes.isClosed) {
+      _changes.add(value);
+    }
+  }
+
+  /// Releases the stream controller.
+  Future<void> dispose() => _changes.close();
 
   @override
   Future<bool> isOnline() async => online;
 
   @override
-  Stream<bool> get onlineChanges => const Stream<bool>.empty();
+  Stream<bool> get onlineChanges => _changes.stream;
 }
 
 /// An [AnalysisApi] stand-in that returns canned JSON and records what it was
@@ -303,11 +325,13 @@ List<Override> reportOverrides(
 List<Override> offlineSafeOverrides({
   FakeAnalysisApi? api,
   bool online = true,
+  FakeConnectivityService? connectivity,
 }) {
   return <Override>[
     analysisApiProvider.overrideWithValue(api ?? FakeAnalysisApi()),
-    connectivityServiceProvider
-        .overrideWithValue(FakeConnectivityService(online: online)),
+    connectivityServiceProvider.overrideWithValue(
+      connectivity ?? FakeConnectivityService(online: online),
+    ),
     // Stubbed so no test touches SharedPreferences, and so the token is a
     // fixed value the fake API can be asserted against.
     installTokenProvider.overrideWith((ref) async => 'a' * 40),
