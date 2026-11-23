@@ -1,5 +1,31 @@
 # PhishGuard AI Constitution
 
+<!--
+Sync Impact Report — v2.0.0 → v2.1.0 (MINOR)
+Date: 2026-11-23
+Motivation: PRD Amendment 001 (docs/PRD_AMENDMENT_001_shared_text_intake.md) adds
+FR-23, inbound shared-text intake, as the approved Phase 1 of the "Instant SMS
+protection" pillar. Google Play's SMS policy makes permissioned automatic
+detection unavailable to this app (see specs/002-shared-text-intake/spec.md
+§Background), so Phase 1 is user-initiated intake only.
+
+Principles changed:
+ - II (Privacy First) — EXPANDED, not relaxed. Receiving text the user explicitly
+   shared from another app is named as a qualifying "explicit user action". The
+   prohibition on background reading of SMS / notifications / clipboard is
+   restated and tightened with the three permissions that may never be requested.
+ - VIII (MVP Scope Discipline) — envelope extended with FR-23; the post-MVP
+   exclusion list is unchanged.
+
+Templates/artefacts requiring no change: plan, tasks and spec templates;
+specs/001-text-paste-analysis/* (unaffected — no behaviour of US1/US2/US3 changes).
+Added artefacts: docs/PRD_AMENDMENT_001_shared_text_intake.md,
+specs/002-shared-text-intake/{spec,plan,tasks}.md.
+
+Deferred: nothing. No principle was removed, inverted, or weakened, so this is
+MINOR rather than MAJOR.
+-->
+
 ## Core Principles
 
 ### I. PRD Compliance & Traceability
@@ -15,7 +41,17 @@ course deliverable (PRD §15).
 
 ### II. Privacy First — User-Initiated, Explicit Consent
 Every scan MUST be initiated by an explicit user action. The app MUST NOT read SMS,
-WhatsApp, email, contacts, location, or the clipboard in the background. Before any image
+WhatsApp, email, contacts, location, or the clipboard in the background. It MUST NOT
+request `RECEIVE_SMS`, `READ_SMS`, notification-listener access
+(`BIND_NOTIFICATION_LISTENER_SERVICE`), or an accessibility service, and MUST NOT claim
+in any surface that it provides automatic SMS protection (FR-23).
+Receiving text the user deliberately shared into the app from another app — the system
+share sheet (`ACTION_SEND`) or the text-selection action (`ACTION_PROCESS_TEXT`) — DOES
+qualify as an explicit user action: the user chose the text and chose this app, the app
+holds no standing access to any message store, and nothing arrives unasked. Such text
+MUST land in the editable input field, never in a transmission; it is subject to the same
+single consent gate as pasted text, and a consent decision made for one text MUST NEVER
+authorize a different text. Before any image
 or text leaves the device the user MUST see exactly what will be sent and to which service,
 and MUST actively confirm (consent is never pre-ticked, cached across sessions, or implied
 by a previous confirmation). Cancelling MUST return to editable input without transmission.
@@ -110,7 +146,8 @@ for a solo developer while still protecting the behaviours that actually matter.
 
 ### VIII. MVP Scope Discipline
 The MVP MUST implement screens S01 (Home), S02 (Input & Scan), S03 (Report),
-S04 (History), and S06 (Settings & Privacy), plus FR-01 through FR-17 and NFR-01 through
+S04 (History), and S06 (Settings & Privacy), plus FR-01 through FR-17, FR-23
+(inbound shared-text intake, per PRD Amendment 001), and NFR-01 through
 NFR-15. The AI consultation chat (S05, FR-19), QR camera scanning (FR-18), history
 free-text search (FR-20), statistics (FR-21), and fraud-alert feed (FR-22) are
 post-MVP ("Should" / "Could" in PRD §7) and MUST NOT be implemented, shipped, or exposed
@@ -234,4 +271,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-19
+**Version**: 2.1.0 | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-23

@@ -19,6 +19,7 @@
   "inputContinueAction": "Continue to upload confirmation",
   "inputClearAction": "Clear the text",
   "inputNothingSentYetNotice": "Nothing has been sent from your device at this stage.",
+  "inputFromSharedAppNotice": "This text arrived from a share in another app. You can edit it before you confirm the upload.",
 
   "offlineBannerTitle": "No network connection",
   "offlineBannerBody": "You can still paste and edit the message. Sending it for a check will become available when the connection returns.",

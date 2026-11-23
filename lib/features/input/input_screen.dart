@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
 import 'package:phishguard/features/input/input_controller.dart';
+import 'package:phishguard/features/sharing/shared_text_origin.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
 /// The suspicious-text input screen.
@@ -50,6 +51,11 @@ class _InputScreenState extends ConsumerState<InputScreen> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final message = ref.watch(inputControllerProvider);
+    // AC-09: text the user did not type needs an explanation of where it came
+    // from. Tied to the text still being present, so clearing the field also
+    // clears a notice that would no longer describe anything.
+    final fromAnotherApp =
+        ref.watch(sharedTextOriginProvider) != null && message.text.isNotEmpty;
 
     // Keep the field in step with session state when it was changed elsewhere
     // (e.g. edited in the consent preview, then "back to editing").
@@ -121,6 +127,11 @@ class _InputScreenState extends ConsumerState<InputScreen> {
                 ],
               ),
               const SizedBox(height: 8),
+              if (fromAnotherApp)
+                AppNotice(
+                  message: l10n.inputFromSharedAppNotice,
+                  icon: Icons.share_outlined,
+                ),
               AppNotice(
                 message: l10n.inputNothingSentYetNotice,
                 icon: Icons.lock_outline,
@@ -128,15 +139,23 @@ class _InputScreenState extends ConsumerState<InputScreen> {
               AppPrimaryButton(
                 label: l10n.inputContinueAction,
                 icon: Icons.arrow_forward,
-                onPressed: message.isSubmittable
-                    ? () => unawaited(context.push('/consent'))
-                    : null,
+                onPressed: message.isSubmittable ? _continueToConsent : null,
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Opens the consent step. Sends nothing (FR-002).
+  ///
+  /// Also drops the "came from another app" provenance: the user has now read
+  /// the text in the field and chosen to go on, so the notice has done its job
+  /// and should not follow them back here after an edit.
+  void _continueToConsent() {
+    ref.read(sharedTextOriginProvider.notifier).clear();
+    unawaited(context.push('/consent'));
   }
 
   /// Hebrew explanation of why the text cannot be submitted (FR-002).

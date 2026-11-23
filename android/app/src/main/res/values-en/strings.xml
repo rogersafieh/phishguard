@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English fallback for the launcher and text-selection labels. -->
+<resources>
+    <string name="app_name">PhishGuard AI</string>
+    <string name="process_text_action">Check for phishing</string>
+</resources>

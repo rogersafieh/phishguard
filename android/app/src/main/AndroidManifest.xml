@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="phishguard"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -23,6 +23,27 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+            <!-- FR-23.1: appear as a destination in the system share sheet for
+                 plain text the user chose to share. No permission is required to
+                 receive shared content, and nothing arrives unasked: the user
+                 picks both the text and this app.
+                 https://developer.android.com/training/sharing/receive -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+
+            <!-- FR-23.2: appear in the text-selection action menu where the
+                 source app and OEM support it. PhishGuard never returns a
+                 result, so the selected text is never rewritten (AC-08).
+                 https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT -->
+            <intent-filter android:label="@string/process_text_action">
+                <action android:name="android.intent.action.PROCESS_TEXT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

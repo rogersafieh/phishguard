@@ -12,6 +12,7 @@ import 'package:phishguard/features/input/consent_step.dart';
 import 'package:phishguard/features/input/input_screen.dart';
 import 'package:phishguard/features/input/offline_indicator.dart';
 import 'package:phishguard/features/report/report_screen.dart';
+import 'package:phishguard/features/sharing/shared_text_listener.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
 /// Seed colour for the Material 3 scheme. Chosen for AA contrast on light
@@ -43,6 +44,7 @@ class PhishGuardApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveRouter = router ?? appRouter;
     return MaterialApp.router(
       title: 'PhishGuard AI',
       debugShowCheckedModeBanner: false,
@@ -50,10 +52,17 @@ class PhishGuardApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: appTheme,
-      routerConfig: router ?? appRouter,
+      routerConfig: effectiveRouter,
+      // The shared-text listener is mounted here, above the routed screens, so
+      // one subscription serves the whole app and an intake arriving on any
+      // screen is handled the same way (FR-23.4). It is given the router
+      // explicitly because `GoRouter.of` only works inside the routed subtree.
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
+        child: SharedTextListener(
+          router: effectiveRouter,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }

@@ -44,6 +44,8 @@
   "@inputClearAction": { "description": "S02 clears the field." },
   "inputNothingSentYetNotice": "שום דבר לא נשלח מהמכשיר בשלב הזה.",
   "@inputNothingSentYetNotice": { "description": "S02 reassurance that typing transmits nothing." },
+  "inputFromSharedAppNotice": "הטקסט הגיע לכאן משיתוף מיישום אחר. אפשר לערוך אותו לפני אישור השליחה.",
+  "@inputFromSharedAppNotice": { "description": "S02 provenance notice (FR-23, AC-09): the text arrived via ACTION_SEND or ACTION_PROCESS_TEXT rather than being typed." },
 
   "offlineBannerTitle": "אין חיבור לרשת",
   "@offlineBannerTitle": { "description": "Persistent offline indicator headline (FR-015)." },

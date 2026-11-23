@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Default (Hebrew-first) labels. The app's UI locale is fixed to `he`
+  (Constitution V), so the unqualified resources are the Hebrew ones and
+  `values-en/` carries the English fallback.
+
+  `process_text_action` is the wording shown in the Android text-selection
+  menu, so it has to be short enough to survive that menu's truncation.
+-->
+<resources>
+    <string name="app_name">PhishGuard AI</string>
+    <string name="process_text_action">בדיקת פישינג</string>
+</resources>
