@@ -13,6 +13,10 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   UPSTREAM_ERROR: 502,
   SCHEMA_INVALID: 502,
   CANCELLED: 499,
+  // 503: the deployment is missing a secret it needs, so the service is not
+  // ready to serve. Distinct from 500 (a bug) and from 502 (upstream failed) —
+  // retrying cannot help until an operator fixes the configuration.
+  NOT_CONFIGURED: 503,
   INTERNAL: 500,
 };
 

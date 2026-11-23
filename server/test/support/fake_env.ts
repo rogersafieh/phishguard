@@ -29,6 +29,8 @@ export function fakeEnv(
     install?: LimitDecision;
     ip?: LimitDecision;
     cost?: LimitDecision;
+    /// Overrides the placeholder key; pass `''` for a misconfigured service.
+    apiKey?: string;
   } = {},
 ): FakeEnvHandle {
   const reconciled: ReconcileCall[] = [];
@@ -55,7 +57,11 @@ export function fakeEnv(
     INSTALL_LIMITER: namespace(overrides.install ?? ALLOW),
     IP_LIMITER: namespace(overrides.ip ?? ALLOW),
     COST_CEILING: namespace(overrides.cost ?? ALLOW),
-    ANTHROPIC_API_KEY: '',
+    // A placeholder, NOT a real key: route tests inject a mock provider, so
+    // this is only here to satisfy the configuration precondition
+    // (middleware/config.ts). `fakeEnv({ apiKey: '' })` exercises the
+    // misconfigured path.
+    ANTHROPIC_API_KEY: overrides.apiKey ?? 'test-placeholder-not-a-real-key',
     DAILY_CEILING_CENTS: '500',
     IP_LIMIT_PER_HOUR: '60',
     DISABLED: 'false',

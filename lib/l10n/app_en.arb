@@ -85,6 +85,8 @@
   "failureTimeout": "The response from the service did not arrive in time.",
   "failureSchemaInvalid": "The response from the service was not in the expected format, so we will not show a risk level from it.",
   "failureRefused": "The service could not assess this message.",
+  "failureUpstream": "The analysis service could not complete the check. Try again in a few moments.",
+  "failureNotConfigured": "The checking service is not correctly configured, so no check was performed. Your message was not passed to the analysis model.",
   "failureRateLimited": "You have exceeded the number of checks allowed. Try again later.",
   "failureRateLimitedWithWait": "You have exceeded the number of checks allowed. Try again in {minutes} minutes.",
   "failureUnauthorized": "The service did not accept the request. Try restarting the app.",

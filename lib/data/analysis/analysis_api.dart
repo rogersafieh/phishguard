@@ -90,8 +90,12 @@ class AnalysisApi {
       'RATE_LIMITED' => RateLimitedError(retryAfter: _retryAfterOf(error)),
       'UPSTREAM_TIMEOUT' => const TimeoutError(),
       'REQUEST_TIMEOUT' => const TimeoutError(),
+      'UPSTREAM_ERROR' => const UpstreamError(),
       'SCHEMA_INVALID' => const SchemaInvalidError(),
       'CANCELLED' => const CancelledError(),
+      'NOT_CONFIGURED' => const NotConfiguredError(),
+      // Any code we do not recognise — including a future one — is treated as
+      // an internal failure rather than guessed at.
       _ => const InternalError(),
     };
   }

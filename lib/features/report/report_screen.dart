@@ -438,6 +438,8 @@ class _FailureView extends ConsumerWidget {
       TimeoutError() => l10n.failureTimeout,
       SchemaInvalidError() => l10n.failureSchemaInvalid,
       RefusedError() => l10n.failureRefused,
+      UpstreamError() => l10n.failureUpstream,
+      NotConfiguredError() => l10n.failureNotConfigured,
       RateLimitedError(:final retryAfter) => retryAfter == null
           ? l10n.failureRateLimited
           : l10n.failureRateLimitedWithWait(_minutes(retryAfter)),

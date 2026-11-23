@@ -1,5 +1,5 @@
 // T033 (rewired for T043): the HTTP surface. itty-router mounts the chain
-//   cors → auth → validate → limits → analyze
+//   cors → auth → validate → config → limits → analyze
 // and converts any thrown error to the ErrorEnvelope shape.
 //
 // Validation sits BEFORE the limiters (per T043's ordering) so a malformed
@@ -18,6 +18,7 @@ import type { RequestContext } from './context.ts';
 import { ApiError, errorResponse } from './errors.ts';
 import { logRequest, type LogSink } from './middleware/logging.ts';
 import { requireInstallToken } from './middleware/auth.ts';
+import { requireProviderConfigured } from './middleware/config.ts';
 import { enforceLimits } from './middleware/limits.ts';
 import { parseAnalyzeRequest } from './schemas/analyze_request.ts';
 import { handleAnalyze } from './routes/analyze.ts';
@@ -76,7 +77,15 @@ export function createWorker(deps: WorkerDeps): WorkerApp {
       request.app.body = body;
       request.app.requestId = body.requestId;
     },
-    // 3. limits (T041): install → IP → cost reservation.
+    // 3. configuration precondition: a deployment with no Anthropic key can
+    //    never succeed, so reject before any quota or budget is spent. Placed
+    //    after validation so the error envelope and log line still carry the
+    //    real requestId, and before the limiters so a misconfigured service
+    //    does not burn a user's rate-limit allowance or leak a cost booking.
+    (_request: AppRequest, env: Env) => {
+      requireProviderConfigured(env);
+    },
+    // 4. limits (T041): install → IP → cost reservation.
     async (request: AppRequest, env: Env) => {
       request.app.reservation = await enforceLimits(
         env,
@@ -85,7 +94,7 @@ export function createWorker(deps: WorkerDeps): WorkerApp {
         request.app.requestId,
       );
     },
-    // 4. analyze (T043).
+    // 5. analyze (T043).
     async (request: AppRequest, env: Env, exec: ExecutionContext) =>
       handleAnalyze(request.app, request, env, exec, deps.createProvider(env)),
   );

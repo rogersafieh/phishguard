@@ -32,11 +32,21 @@ See `analyze.openapi.yaml#/components/schemas/ErrorEnvelope`. The shape is:
 | 502 | `UPSTREAM_ERROR` | Upstream LLM returned a non-2xx or an inherently failed call. | `AnalysisAttempt → failed(UpstreamError)` | `analysis.error.upstream_error` ("השירות לא הצליח לנתח את ההודעה — נסה שוב") |
 | 502 | `SCHEMA_INVALID` | Upstream returned JSON that did not match `risk-report.schema.json`. | `AnalysisAttempt → failed(SchemaInvalid)` **never** a report (NFR-12) | `analysis.error.schema_invalid` ("השירות החזיר תשובה לא תקינה — נסה שוב") |
 | 504 | `REQUEST_TIMEOUT` | Whole /v1/analyze exceeded the 30 s budget. | `AnalysisAttempt → failed(Timeout)` | `analysis.error.timeout` ("הניתוח לא הסתיים בזמן — נסה שוב") |
+| 503 | `NOT_CONFIGURED` | The deployment is missing a secret the analyse path needs (currently `ANTHROPIC_API_KEY`). Checked **after** validation and **before** the limiters, so the envelope carries the real `requestId` and the request spends no rate-limit quota and books no cost reservation. No model is contacted. | `AnalysisAttempt → failed(NotConfigured)` | `failureNotConfigured` ("שירות הבדיקה אינו מוגדר כראוי, ולכן לא בוצעה בדיקה. ההודעה לא הועברה למודל הניתוח.") |
 | 5xx | `INTERNAL` | Worker bug, unexpected exception. | `AnalysisAttempt → failed(Internal)` | `analysis.error.internal` ("אירעה תקלה — נסה שוב מאוחר יותר") |
 
 ## Mapping rules
 
 - The client **MUST** switch on the `code` field, never on the English `message`.
+- The client **MUST** have an explicit case for every code in the table above, and
+  an unrecognised code **MUST** fail closed to `Internal`. This is enforced by
+  `test/unit/error_code_mapping_test.dart`, which walks the table code by code —
+  added after `UPSTREAM_ERROR` was found to be specified here but missing from the
+  client, where it silently fell through to `Internal` and misattributed a failed
+  model call to a proxy fault.
+- `NOT_CONFIGURED` is an operator-facing condition: retrying cannot help until the
+  deployment is fixed. The UI still offers the standard retry/edit actions (FR-010)
+  rather than special-casing it, so users meet one consistent failure surface.
 - The client **MUST NOT** display `requestId` to the user; it is kept in logs for
   correlation only.
 - `RATE_LIMITED` responses include `retryAfterMs`; the client rounds up to whole

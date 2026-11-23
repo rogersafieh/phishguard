@@ -40,6 +40,26 @@ final class RefusedError extends AppError {
   const RefusedError();
 }
 
+/// The upstream model call failed (non-2xx, or an inherently failed call).
+///
+/// Maps the proxy's `UPSTREAM_ERROR` code, which `contracts/errors.md`
+/// specifies as `failed(UpstreamError)`. Distinct from [InternalError]: the
+/// proxy itself worked, the model call did not.
+final class UpstreamError extends AppError {
+  /// Creates an [UpstreamError].
+  const UpstreamError();
+}
+
+/// The analysis service is deployed without the configuration it needs.
+///
+/// Maps the proxy's `NOT_CONFIGURED` code (HTTP 503). Retrying cannot help
+/// until an operator fixes the deployment, and nothing was sent to any model —
+/// the proxy refuses before contacting one.
+final class NotConfiguredError extends AppError {
+  /// Creates a [NotConfiguredError].
+  const NotConfiguredError();
+}
+
 /// A usage limit was exceeded (per-install, per-IP, or global cost ceiling).
 final class RateLimitedError extends AppError {
   /// Creates a [RateLimitedError] with the suggested wait before retrying.

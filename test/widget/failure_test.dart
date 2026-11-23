@@ -41,6 +41,8 @@ void main() {
     'Refused': (const RefusedError(), he.failureRefused),
     'Unauthorized': (const UnauthorizedError(), he.failureUnauthorized),
     'BadRequest': (const BadRequestError(), he.failureBadRequest),
+    'Upstream': (const UpstreamError(), he.failureUpstream),
+    'NotConfigured': (const NotConfiguredError(), he.failureNotConfigured),
   };
 
   for (final entry in cases.entries) {
@@ -99,8 +101,29 @@ void main() {
           reason: '${entry.key} should explain itself',
         );
       }
-      // Eight causes, eight distinct strings.
+      // One distinct string per cause.
       expect(rendered, hasLength(cases.length));
+    });
+
+    testWidgets('an upstream failure is not reported as an internal one',
+        (tester) async {
+      // The bug this guards: UPSTREAM_ERROR used to fall through to
+      // InternalError, so a failed model call read as "something failed on
+      // the service side" and pointed debugging at the wrong layer.
+      await pumpFailure(tester, const UpstreamError());
+
+      expect(find.text(he.failureUpstream), findsOneWidget);
+      expect(find.text(he.failureInternal), findsNothing);
+    });
+
+    testWidgets('a misconfigured service says so, and says nothing was sent',
+        (tester) async {
+      await pumpFailure(tester, const NotConfiguredError());
+
+      expect(find.text(he.failureNotConfigured), findsOneWidget);
+      expect(find.text(he.failureInternal), findsNothing);
+      // The claim must be true: the proxy rejects before contacting a model.
+      expect(he.failureNotConfigured, contains('לא הועברה'));
     });
   });
 

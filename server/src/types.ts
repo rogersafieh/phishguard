@@ -15,6 +15,7 @@ export type ErrorCode =
   | 'UPSTREAM_ERROR'
   | 'SCHEMA_INVALID'
   | 'CANCELLED'
+  | 'NOT_CONFIGURED'
   | 'INTERNAL';
 
 /// Worker bindings + secrets. Secrets (e.g. ANTHROPIC_API_KEY) are injected at
