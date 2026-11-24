@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test:workers": "vitest run",
     "build:psl": "node scripts/build_psl.mjs",
-    "bench:url": "node scripts/bench_url.mjs"
+    "bench:url": "node scripts/bench_url.mjs",
+    "build:confusables": "node scripts/build_confusables.mjs",
+    "build:brands": "node scripts/build_brands.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",

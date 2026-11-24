@@ -1,0 +1,553 @@
+{
+  "$comment": [
+    "THE REVIEW ARTIFACT. Edit this file, then run `npm run build:brands`.",
+    "Every domain here must be a REGISTRABLE domain (public suffix plus one",
+    "label) — never a host, never a path.",
+    "",
+    "A domain becomes USABLE — able to produce attribution or anchor an",
+    "impersonation finding — only when BOTH gates pass:",
+    "  1. CORROBORATION, which has two parts:",
+    "     a. INDEPENDENCE: named by >= 2 sources with DISTINCT publisherId.",
+    "        Two publications of the same institution are one publisher.",
+    "     b. At least one of those publishers must be THIRD PARTY. An",
+    "        organisation's own statements about its own domain, however many",
+    "        and however formally filed, are self-attestation.",
+    "  2. REVIEW: review.status == 'approved', with a named human reviewer",
+    "     who inspected the evidence. Never set this on anyone's behalf.",
+    "Everything else is PROVISIONAL: listed (so it is protected from being",
+    "flagged as an imitation of its own brand) but silent.",
+    "",
+    "Nothing in this file is a claim that a listed domain is safe: a real",
+    "bank's real domain can serve a compromised page. See README.md."
+  ],
+
+  "registryVersion": "2026-11-24-3",
+
+  "sources": {
+    "boi-zahav": {
+      "publisherId": "bank-of-israel",
+      "publisher": "Bank of Israel",
+      "attestation": "third_party",
+      "publisherNote": "Israel's central bank and banking regulator. NOTE: this is the SAME institution as the publisher of `datagov-boi-banks`, so the two corroborate each other only as separate publications, never as independent publishers.",
+      "title": "Zahav (RTGS) Participants' Websites",
+      "urls": [
+        "https://www.boi.org.il/en/economic-roles/payment-systems/payment-systems-in-israel/zahav/zahav-participants-websites/",
+        "https://boi.org.il/roles/paymentsystems/ilpaymentsystems/zahav/zahavparticipants/"
+      ],
+      "sourceLastUpdated": "10/07/2025 (as printed on the page; the page does not state day/month order)",
+      "retrievedOn": "2026-11-24",
+      "countsAs": "one source",
+      "note": [
+        "A single publication in two language versions. They are counted as ONE",
+        "source, not two, because they are translations of one list — and",
+        "because they demonstrably disagree: the English version links Bank",
+        "Hapoalim to bankhapoalim.com while the Hebrew version links it to",
+        "bankhapoalim.co.il, the English version omits Bank Discount entirely,",
+        "and the English version labels 'Postal Bank' with israelpost.co.il",
+        "while the Hebrew labels 'בנק הדואר' with bankhadoar.co.il.",
+        "The page carries no disclaimer and does not state whether the list is",
+        "complete. Inclusion means the entity participates in the Zahav RTGS",
+        "system; it is not an endorsement and says nothing about page safety."
+      ]
+    },
+    "datagov-boi-banks": {
+      "publisherId": "bank-of-israel",
+      "publisher": "Bank of Israel",
+      "attestation": "third_party",
+      "publisherNote": "Distributed through data.gov.il (operated by the National Digital Agency), but the DATA is the Bank of Israel's — the dataset lives under /datasets/bank_israel/. The distribution channel is not the publisher, so this shares `publisherId` with `boi-zahav` and adds no independence.",
+      "title": "Banking corporations dataset (resource 8f994f73-45a5-4544-b808-c9ae593b0eb3), field Internet_Address",
+      "urls": [
+        "https://data.gov.il/he/datasets/bank_israel/375/8f994f73-45a5-4544-b808-c9ae593b0eb3",
+        "https://data.gov.il/api/3/action/datastore_search?resource_id=8f994f73-45a5-4544-b808-c9ae593b0eb3"
+      ],
+      "retrievedOn": "2026-11-24",
+      "countsAs": "one source",
+      "note": [
+        "18 records with fields: Category, Bank_Code, Name, Internet_Address,",
+        "Swift_Code, Address, City, Zip_Code, Phone, Fax.",
+        "KNOWN DATA DEFECT, verified: the Mizrahi Tefahot record's",
+        "Internet_Address is 'http://www.mizrahi-tefahot' — truncated, with no",
+        "public suffix. It is therefore NOT usable as evidence for any domain,",
+        "and is deliberately not completed from any other source. Six records",
+        "have an empty Internet_Address. Three omit the URL scheme.",
+        "This defect is the reason the build validates every domain rather",
+        "than trusting the publisher."
+      ]
+    },
+    "boi-supervised-list": {
+      "publisherId": "bank-of-israel",
+      "publisher": "Bank of Israel",
+      "attestation": "third_party",
+      "title": "Supervised Banking Corporations and Merchant Acquirers",
+      "urls": [
+        "https://www.boi.org.il/en/economic-roles/supervision-and-regulation/list_supervised"
+      ],
+      "retrievedOn": "2026-11-24",
+      "countsAs": "entity existence only — NEVER a domain",
+      "note": [
+        "Authoritative for which entities are supervised, with reporting",
+        "symbols. It contains NO hyperlinks and NO website addresses, carries",
+        "no last-updated date and offers no downloadable file. It can",
+        "corroborate that an organisation exists and is regulated; it can never",
+        "corroborate a domain. Recorded here so that this limit is explicit."
+      ]
+    },
+
+    "$comment-magna": [
+      "THE THREE SOURCES BELOW ARE SELF-ATTESTATION, AND THE PUBLISHER IS THE",
+      "BANK, NOT THE REGULATOR.",
+      "",
+      "Each document is addressed `לכבוד: רשות ניירות ערך` — 'To: the Israel",
+      "Securities Authority'. The reporting company is ADDRESSING the",
+      "regulator; the ISA is the recipient. MAGNA is the ISA's electronic",
+      "filing system, i.e. the platform, and `אתר החברה` ('the company's",
+      "website') is a cover-page field the FILER completes. So, unlike",
+      "data.gov.il — a distribution channel for the Bank of Israel's own data —",
+      "here the publisher is the company itself, and `attestation` is",
+      "`first_party`.",
+      "",
+      "WHAT THIS KIND OF SOURCE DOES PROVE: that the organisation, in a",
+      "document filed under a statutory reporting duty and signed by its",
+      "authorised signatories, stated this was its website on that date. That",
+      "is materially stronger than a claim on a web page, and it is a genuinely",
+      "different institution — and therefore a different error path — from the",
+      "Bank of Israel.",
+      "",
+      "WHAT IT DOES NOT PROVE: that the organisation controls the domain TODAY.",
+      "A filing is a dated statement, not a live ownership check. The FIBI",
+      "filing below is from 2010; a domain can change hands, lapse, or be",
+      "transferred to a subsidiary. `publishedOn` carries each date so the",
+      "claim stays dated, and the build warns on evidence older than five",
+      "years so a reviewer sees the age before approving.",
+      "",
+      "It is also NOT third-party verification, which is why gate 1b exists: a",
+      "company's own filings can never on their own make a domain usable.",
+      "",
+      "ENCODING: these pages declare `windows-1255`. Fetched as UTF-8 the",
+      "Hebrew becomes mojibake and the field LABELS are unreadable — which is",
+      "the whole evidentiary question, since an unlabelled `www.fibi.co.il`",
+      "could be any incidental link. Every value below was read from a",
+      "windows-1255 decode of the bytes whose digest is recorded.",
+      "",
+      "PRIVACY: these filings also contain officers' personal data — full",
+      "names, national ID numbers, dates of birth and home addresses. NONE of",
+      "that is transcribed here, and none of it belongs in this registry. Only",
+      "the corporate identity, the website field and the document metadata are",
+      "recorded."
+    ],
+
+    "magna-hapoalim-2022": {
+      "publisherId": "bank-hapoalim",
+      "publisher": "Bank Hapoalim B.M. (בנק הפועלים בע\"מ), Israeli registrar number 520000118",
+      "attestation": "first_party",
+      "filedWith": "Israel Securities Authority (רשות ניירות ערך), through its MAGNA electronic filing system. The ISA is the addressee and MAGNA the platform; the ISA authored nothing in this document and endorses nothing in it.",
+      "title": "Immediate report (דוח מיידי), MAGNA form ת121, reference 2022-01-057550",
+      "urls": [
+        "https://www.magna.isa.gov.il/public/2022-01-057550/File2022-01-057550.htm"
+      ],
+      "publishedOn": "2022-05-12",
+      "retrievedOn": "2026-11-24",
+      "retrievedDigest": "sha256:a5a96ecc8bbef44e30bfd727c3b055c7a65f9c9d7a65a179dcab80e2a104d7da",
+      "countsAs": "one source",
+      "note": [
+        "Cover page, reporting-entity block: label `אתר החברה` ('the company's",
+        "website'), value `http://www.bankhapoalim.co.il`.",
+        "`שודר במגנא` (transmitted in MAGNA): 12/05/2022. `נחתם ביום`",
+        "(signed on): 12.5.2022. Authorised signatories named on the form.",
+        "Subject matter is unrelated to the website — it reports the Supervisor",
+        "of Banks not objecting to a risk-management appointment — so the",
+        "website field is routine cover-page metadata rather than a claim the",
+        "document was filed to make. That cuts both ways: it is not a crafted",
+        "assertion, and it is also not something the filing was scrutinised for.",
+        "The digest is of the copy retrieved on the date above; MAGNA may",
+        "regenerate the HTML, so the digest is provenance, not a build input."
+      ]
+    },
+    "magna-leumi-2024": {
+      "publisherId": "bank-leumi",
+      "publisher": "Bank Leumi le-Israel B.M. (בנק לאומי לישראל בע\"מ), Israeli registrar number 520018078",
+      "attestation": "first_party",
+      "filedWith": "Israel Securities Authority (רשות ניירות ערך), through its MAGNA electronic filing system. The ISA is the addressee and MAGNA the platform; the ISA authored nothing in this document and endorses nothing in it.",
+      "title": "Capital and securities-register statement (מצבת הון, הענקת זכויות לרכישת מניות ומרשמי ניירות הערך של התאגיד והשינויים בה), MAGNA form ת087, reference 2024-01-040939",
+      "urls": [
+        "https://www.magna.isa.gov.il/public/2024-01-040939/File2024-01-040939.htm"
+      ],
+      "publishedOn": "2024-04-25",
+      "retrievedOn": "2026-11-24",
+      "retrievedDigest": "sha256:a18930b28df9758bca84ab4b1c2653524fd501862e259f0370f93dd547fefbd7",
+      "countsAs": "one source",
+      "note": [
+        "Reporting-entity block: label `אתר החברה`, value `www.leumi.co.il`",
+        "(no scheme as printed).",
+        "`שודר במגנא`: 25/04/2024. Filed under regulations 31ה, 31(א), 31(ב1)",
+        "and 32 of the Securities Regulations (Periodic and Immediate Reports),",
+        "1970.",
+        "NOTE WHICH DOMAIN THIS NAMES: `leumi.co.il`, matching `boi-zahav` and",
+        "NOT the `bankleumi.co.il` that `datagov-boi-banks` publishes. It",
+        "corroborates one of Bank Leumi's two recorded domains, not both, so it",
+        "does not resolve the split described in this brand's `blockedNote`.",
+        "The digest is of the copy retrieved on the date above."
+      ]
+    },
+    "magna-fibi-2010": {
+      "publisherId": "first-international-bank",
+      "publisher": "The First International Bank of Israel Ltd. (הבנק הבינלאומי הראשון לישראל בע\"מ), Israeli registrar number 520029083",
+      "attestation": "first_party",
+      "filedWith": "Israel Securities Authority (רשות ניירות ערך), through its MAGNA electronic filing system. The ISA is the addressee and MAGNA the platform; the ISA authored nothing in this document and endorses nothing in it.",
+      "title": "Immediate report on the appointment of a senior officer (דוח מיידי על מינוי נושא משרה בכירה), MAGNA form ת091, reference 2010-01-652599",
+      "urls": [
+        "https://www.magna.isa.gov.il/public/2010-01-652599/File2010-01-652599.htm"
+      ],
+      "publishedOn": "2010-10-19",
+      "retrievedOn": "2026-11-24",
+      "retrievedDigest": "sha256:5d4add81666176d30e8c187f1c4fedbc8a203a6587dc074a82073801ab21cc3b",
+      "countsAs": "one source",
+      "note": [
+        "Cover page: label `אתר החברה`, value `www.fibi.co.il` (no scheme as",
+        "printed). `תאריך שידור` (transmission date): 19/10/2010. Filed under",
+        "regulation 34(ב) of the Securities Regulations (Periodic and Immediate",
+        "Reports), 1970. `שם מקוצר` (short name): בינלאומי.",
+        "AGE WARNING — THIS IS THE WEAKEST EVIDENCE IN THE REGISTRY. The",
+        "document is from October 2010, sixteen years before retrieval. It",
+        "establishes what the bank stated in 2010 and nothing about 2026. The",
+        "build emits a stale-evidence warning for it, and a reviewer should",
+        "treat it as the reason to look for something more recent rather than",
+        "as settled corroboration. A current filing by the same bank would be",
+        "strictly better and would not change the publisher count.",
+        "The digest is of the copy retrieved on the date above."
+      ]
+    }
+  },
+
+  "brands": [
+    {
+      "id": "bank-hapoalim",
+      "sector": "bank",
+      "displayName": {
+        "he": "בנק הפועלים",
+        "en": "Bank Hapoalim B.M."
+      },
+      "aliases": { "he": ["בנק הפועלים", "הפועלים"], "ar": [], "en": ["Bank Hapoalim", "Hapoalim"] },
+      "distinctiveTokens": ["hapoalim", "bankhapoalim"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 12001, as 'Bank Hapoalim Ltd.'" }
+      ],
+      "domains": [
+        {
+          "domain": "bankhapoalim.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.bankhapoalim.co.il/he", "note": "Hebrew version, section בנקים, link for בנק הפועלים" },
+            { "source": "datagov-boi-banks", "publishedValue": "http://www.bankhapoalim.co.il", "note": "record _id 2, Name 'Bank Hapoalim B.M'" },
+            { "source": "magna-hapoalim-2022", "publishedValue": "http://www.bankhapoalim.co.il", "publishedOn": "2022-05-12", "note": "cover-page field `אתר החברה` of the bank's own ת121 filing; identical string to the Bank of Israel dataset's value" }
+          ]
+        },
+        {
+          "domain": "bankhapoalim.com",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.bankhapoalim.com/en", "note": "English version only; the Hebrew version gives the .co.il domain instead" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+    {
+      "id": "israel-discount-bank",
+      "sector": "bank",
+      "displayName": { "he": "בנק דיסקונט", "en": "Israel Discount Bank Ltd." },
+      "aliases": { "he": ["בנק דיסקונט", "דיסקונט"], "ar": [], "en": ["Israel Discount Bank", "Discount Bank"] },
+      "distinctiveTokens": ["discountbank"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 11001, as 'Israel Discount Bank Ltd.'" }
+      ],
+      "domains": [
+        {
+          "domain": "discountbank.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.discountbank.co.il/", "note": "Hebrew version, link for בנק דיסקונט; the English version omits this bank entirely" },
+            { "source": "datagov-boi-banks", "publishedValue": "http://www.discountbank.co.il", "note": "record _id 8, Name 'Israel Discount Bank Ltd'" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+    {
+      "id": "first-international-bank",
+      "sector": "bank",
+      "displayName": { "he": "הבנק הבינלאומי", "en": "The First International Bank of Israel Ltd." },
+      "aliases": { "he": ["הבנק הבינלאומי", "בינלאומי"], "ar": [], "en": ["First International Bank of Israel", "FIBI"] },
+      "distinctiveTokens": ["fibi"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 31001" }
+      ],
+      "domains": [
+        {
+          "domain": "fibi.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://online.fibi.co.il/wps/portal/FibiMenu/HomeEN", "note": "English version; the Hebrew version gives https://www.fibi.co.il/private — both resolve to the same registrable domain" },
+            { "source": "datagov-boi-banks", "publishedValue": "http://www.fibi.co.il", "note": "record _id 12, Name 'The First International Bank of Israel Ltd'" },
+            { "source": "magna-fibi-2010", "publishedValue": "www.fibi.co.il", "publishedOn": "2010-10-19", "note": "cover-page field `אתר החברה` of the bank's own ת091 filing. SIXTEEN YEARS OLD — the build warns on it and a reviewer should weigh it as dated self-attestation, not as current corroboration" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+    {
+      "id": "mercantile-discount-bank",
+      "sector": "bank",
+      "displayName": { "he": "בנק מרכנתיל דיסקונט", "en": "Mercantile Discount Bank Ltd." },
+      "aliases": { "he": ["מרכנתיל דיסקונט", "מרכנתיל"], "ar": [], "en": ["Mercantile Discount Bank", "Mercantile"] },
+      "distinctiveTokens": ["mercantile"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 17001" }
+      ],
+      "domains": [
+        {
+          "domain": "mercantile.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.mercantile.co.il/en/", "note": "English version; Hebrew version gives https://www.mercantile.co.il/" },
+            { "source": "datagov-boi-banks", "publishedValue": "www.mercantile.co.il", "note": "record _id 9; note the published value omits the URL scheme" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+    {
+      "id": "bank-of-jerusalem",
+      "sector": "bank",
+      "displayName": { "he": "בנק ירושלים", "en": "Bank of Jerusalem Ltd." },
+      "aliases": { "he": ["בנק ירושלים"], "ar": [], "en": ["Bank of Jerusalem"] },
+      "distinctiveTokens": ["bankjerusalem"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 54001" }
+      ],
+      "domains": [
+        {
+          "domain": "bankjerusalem.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.bankjerusalem.co.il/en", "note": "English version; Hebrew version gives https://www.bankjerusalem.co.il/" },
+            { "source": "datagov-boi-banks", "publishedValue": "www.bankjerusalem.co.il", "note": "record _id 7; the published value omits the URL scheme" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+    {
+      "id": "bank-yahav",
+      "sector": "bank",
+      "displayName": { "he": "בנק יהב", "en": "Bank Yahav for Government Employees Ltd." },
+      "aliases": { "he": ["בנק יהב", "יהב"], "ar": [], "en": ["Bank Yahav"] },
+      "distinctiveTokens": ["bankyahav"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 4001" }
+      ],
+      "domains": [
+        {
+          "domain": "bank-yahav.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.bank-yahav.co.il/", "note": "both language versions give this domain" },
+            { "source": "datagov-boi-banks", "publishedValue": "http://www.bank-yahav.co.il", "note": "record _id 6" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+    {
+      "id": "one-zero-bank",
+      "sector": "bank",
+      "displayName": { "he": "וואן זירו", "en": "One Zero Digital Bank Ltd." },
+      "aliases": { "he": ["וואן זירו"], "ar": [], "en": ["One Zero", "OneZero"] },
+      "distinctiveTokens": ["onezerobank"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 18001" }
+      ],
+      "domains": [
+        {
+          "domain": "onezerobank.com",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.onezerobank.com/en/", "note": "both language versions give this domain" },
+            { "source": "datagov-boi-banks", "publishedValue": "https://www.onezerobank.com/", "note": "record _id 11" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      }
+    },
+
+    {
+      "$comment": "FROM HERE DOWN: single-source domains. Listed so that guard G1 protects them from being flagged as impersonations of the brands above (listing is fail-safe). They produce NO attribution and anchor NO finding. See README.md §'Why a domain can be listed but not usable'.",
+
+      "id": "bank-leumi",
+      "sector": "bank",
+      "displayName": { "he": "בנק לאומי", "en": "Bank Leumi Le-Israel B.M." },
+      "aliases": { "he": ["בנק לאומי", "לאומי"], "ar": [], "en": ["Bank Leumi", "Leumi"] },
+      "distinctiveTokens": ["bankleumi"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 10001, as 'Bank Leumi Le-Israel Ltd.'" }
+      ],
+      "domains": [
+        {
+          "domain": "leumi.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.leumi.co.il/he", "note": "Hebrew version; the English version gives https://english.leumi.co.il/ — same registrable domain" },
+            { "source": "magna-leumi-2024", "publishedValue": "www.leumi.co.il", "publishedOn": "2024-04-25", "note": "reporting-entity field `אתר החברה` of the bank's own ת087 filing. Corroborates THIS domain only — not bankleumi.co.il" }
+          ]
+        },
+        {
+          "domain": "bankleumi.co.il",
+          "evidence": [
+            { "source": "datagov-boi-banks", "publishedValue": "http://www.bankleumi.co.il", "note": "record _id 3, Name 'Bank Leumi Le-Israel B.M'" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      },
+      "blockedNote": "THE SPLIT IS NARROWED BUT NOT CLOSED. Three sources attest Bank Leumi's web presence and they do not agree on the domain: boi-zahav and the bank's own 2024 ת087 filing both say leumi.co.il, while datagov-boi-banks says bankleumi.co.il. So leumi.co.il now has two publishers (Bank of Israel + the bank itself) and clears gate 1; bankleumi.co.il still has one publisher and does not. AC-M2-3 (bankleurni.co.il, the rn/m homograph) REMAINS OUTSTANDING, and the reason is specific: the skeleton of `bankleumi` is `bankleurni`, so the attack name collides with bankleumi.co.il, which is the domain still blocked on independence. leumi.co.il clearing gate 1 does not help, because `leumi` and `bankleurni` are different skeletons. What AC-M2-3 needs is a non-Bank-of-Israel source naming bankleumi.co.il specifically. See RESEARCH_TARGETS.md §4."
+    },
+    {
+      "id": "mizrahi-tefahot",
+      "sector": "bank",
+      "displayName": { "he": "בנק מזרחי טפחות", "en": "Mizrahi Tefahot Bank Ltd." },
+      "aliases": { "he": ["מזרחי טפחות", "מזרחי-טפחות"], "ar": [], "en": ["Mizrahi Tefahot"] },
+      "distinctiveTokens": ["mizrahitefahot"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 20001" }
+      ],
+      "domains": [
+        {
+          "domain": "mizrahi-tefahot.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.mizrahi-tefahot.co.il/en/", "note": "both language versions give this domain" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      },
+      "blockedNote": "Only one usable source. The second source, datagov-boi-banks, stores the truncated value 'http://www.mizrahi-tefahot' with no public suffix. A truncated value is not corroboration, and completing it from the Zahav page would be inventing agreement between two sources. Left single-source deliberately."
+    },
+    {
+      "id": "israel-post",
+      "sector": "delivery",
+      "displayName": { "he": "דואר ישראל", "en": "Israel Post" },
+      "aliases": { "he": ["דואר ישראל", "הדואר"], "ar": [], "en": ["Israel Post"] },
+      "distinctiveTokens": ["israelpost"],
+      "entityEvidence": [],
+      "domains": [
+        {
+          "domain": "israelpost.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://israelpost.co.il/en/postal-bank/postal-bank-the-foreign-workers-bank/", "note": "English version, listed under Banks as 'Postal Bank'" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      },
+      "blockedNote": "One source, and that source is about the Postal Bank rather than the postal operator: the English Zahav page labels this entry 'Postal Bank' and links israelpost.co.il, while the Hebrew version labels the same slot 'בנק הדואר' and links bankhadoar.co.il. Treating a banking-system list as evidence for the national delivery brand would overreach. Israel Post is the single most impersonated delivery brand in Israeli SMS fraud, so this is the highest-value research target."
+    },
+    {
+      "id": "postal-bank",
+      "sector": "bank",
+      "displayName": { "he": "בנק הדואר", "en": "Postal Bank" },
+      "aliases": { "he": ["בנק הדואר"], "ar": [], "en": ["Postal Bank"] },
+      "distinctiveTokens": ["bankhadoar"],
+      "entityEvidence": [],
+      "domains": [
+        {
+          "domain": "bankhadoar.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.bankhadoar.co.il/", "note": "Hebrew version, listed under בנקים as בנק הדואר" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      },
+      "blockedNote": "One source. Listed chiefly so guard G1 protects it, since its label is close to other Hebrew banking names."
+    },
+    {
+      "id": "bank-massad",
+      "sector": "bank",
+      "displayName": { "he": "בנק מסד", "en": "Bank Massad Ltd." },
+      "aliases": { "he": ["בנק מסד"], "ar": [], "en": ["Bank Massad"] },
+      "distinctiveTokens": ["bankmassad"],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Banks, reporting symbol 46001" }
+      ],
+      "domains": [
+        {
+          "domain": "bankmassad.co.il",
+          "evidence": [
+            { "source": "datagov-boi-banks", "publishedValue": "http://www.bankmassad.co.il", "note": "record _id 4; not present on the Zahav participants page" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      },
+      "blockedNote": "One source."
+    },
+    {
+      "id": "hsbc-israel",
+      "sector": "bank",
+      "displayName": { "he": "HSBC", "en": "HSBC Bank plc" },
+      "aliases": { "he": [], "ar": [], "en": ["HSBC"] },
+      "distinctiveTokens": [],
+      "entityEvidence": [
+        { "source": "boi-supervised-list", "note": "listed under Foreign banks, reporting symbol 23001" }
+      ],
+      "domains": [
+        {
+          "domain": "hsbc.co.il",
+          "evidence": [
+            { "source": "boi-zahav", "publishedValue": "https://www.hsbc.co.il/", "note": "both language versions give this domain; the open-data record gives http://home.global.hsbc/ instead, a different registrable domain" }
+          ]
+        }
+      ],
+      "review": {
+        "status": "pending",
+        "preparedOn": "2026-11-24",
+        "note": "Evidence collected, transcribed verbatim and validated by the build. NOT inspected or approved by the owner. No approval has been recorded on anyone's behalf."
+      },
+      "blockedNote": "The two sources name different registrable domains (hsbc.co.il vs global.hsbc), so neither is corroborated. Only the Zahav value is listed; the open-data value is intentionally not added, because a brand TLD needs its own verification."
+    }
+  ]
+}

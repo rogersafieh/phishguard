@@ -91,11 +91,69 @@ Numbered from T301 so IDs never collide with features 001 (T001–T117) or 002
   `[userinfo-removed]@`, keeping the structural fact; regression tests in
   `test/url/boundaries.test.ts` and `test-workers/url_engine.spec.ts`
 
-## Phase 3: M2 and beyond — NOT STARTED
+## Phase 3: M2a — brand impersonation (implemented, awaiting review)
 
-- [ ] T325 Brand registry v1 with sources, review and correction procedure (Q4)
-- [ ] T326 UTS-39 confusable skeletons + edit distance against the registry
-- [ ] T327 `attribution` evidence — ownership association only, never safety
+- [X] T345 Read and record the Unicode Terms of Use; confirm commercial use,
+  redistribution and attribution requirements (UNICODE LICENSE V3)
+- [X] T346 Vendor `confusables.txt` 18.0.0 + `LICENSE-unicode.txt` with
+  notices preserved; record digest and provenance in `data/unicode/README.md`
+- [X] T347 Confirm by local scan of the WHOLE file: single-code-point sources
+  (6,712/6,712), multi-code-point targets, and the `m → rn` mapping that the
+  earlier partial read missed
+- [X] T348 `scripts/build_confusables.mjs` → `confusables_map.ts`, hex-encoded
+  because the data contains backticks, backslashes and dollar signs
+- [X] T349 `src/url/skeleton.ts`: UTS-39 skeleton transform, with an
+  ASCII fast path for NFD
+- [X] T350 Registry schema + `brands.source.json` + validating
+  `scripts/build_brands.mjs` (rejects non-listed suffixes, non-registrable
+  domains, missing evidence, generic tokens, missing review records)
+- [X] T351 `data/brands/README.md`: provenance, the two-source rule, known
+  defects in authoritative sources, review and dispute/correction procedure
+- [X] T352 Verify and record the initial set: 13 brands, 15 domains, 7 usable
+- [X] T353 Stage 0 exact-domain attribution, with the mandatory "not a
+  statement that the link is safe" clause asserted by test
+- [X] T354 Stage 1 skeleton matching, against the host AS WRITTEN as well as
+  the canonical host (cross-script homographs are punycode by the time they
+  reach the engine)
+- [X] T355 `src/url/il_zones.ts`: restricted-zone observations and ISOC-IL
+  §5.3 Hebrew label validation, from rules **v1.11** (September 2026)
+- [X] T356 Guards G1, G4, G5, G6, G9; no CDN allowlist needed in M2a because
+  only the registrable label is compared
+- [X] T357 `brand_registry_coverage` and `brand_registry_stale`; the engine
+  reads no clock, so staleness is caller-supplied and CI-asserted
+- [X] T358 Extend `EXPECTED_KIND`; update the two M1 tests named in
+  research-m2.md §4.1
+- [X] T359 `BRAND_ADVERSARIAL`, `BRAND_LEGITIMATE`, `BRAND_OBSERVATIONS`
+  corpora; registry governance tests incl. build-rejection cases
+- [X] T360 Re-run AC-M2-4 against the untouched M1 legitimate corpus
+- [X] T361 workerd runtime tests (95 passing) and perf re-measurement
+- [X] T365 `RESEARCH_TARGETS.md` + `CORRECTIONS.md` for the organisations that
+  did not clear the evidence bar
+
+### M2a open items
+
+- [ ] T366 Admit the merchant acquirers (Cal, Max, Isracard): entity verified
+  from the BOI supervised list, but **no source consulted publishes their
+  addresses**
+- [ ] T367 Admit Israel Post from a source whose subject is the postal
+  operator rather than the Postal Bank — the highest-value gap, since a
+  waiting-parcel lure is the dominant Israeli smishing pretext
+- [ ] T368 Retry Certificate Transparency for Apple/Google/Microsoft/PayPal
+  (crt.sh returned 502 at verification time). **Blocks AC-M2-1 / gap 1**
+- [ ] T369 Owner decision on Bank Leumi: two sources attest the brand but name
+  different domains, so neither domain clears the per-domain bar.
+  **Blocks AC-M2-3 / gap 3** — see RESEARCH_TARGETS.md §4 for three options
+- [ ] T370 Repository-level `THIRD_PARTY_NOTICES.md` (Unicode License v3 +
+  PSL MPL-2.0). Release blocker
+- [ ] T371 Publish a contact channel for brand-owner disputes. Release blocker
+
+## Phase 4: M2b and beyond — NOT STARTED
+
+- [ ] T326 Edit distance / token matching against the registry (M2b).
+  Skeleton matching already covers the `rn`/`m` class, so the digraph table
+  proposed in research-m2.md §4.4 is **not needed**
+- [ ] T372 Combosquat tokenisation using `distinctiveTokens` (gap 2), with the
+  CDN/infrastructure allowlist that subdomain matching will require
 - [ ] T328 Calibrated, tested evidence → risk-level mapping (deferred per
   correction 4; needs M2 data before it can be calibrated)
 - [ ] T329 Independent URL-check endpoint that runs without Anthropic
@@ -115,3 +173,73 @@ Numbered from T301 so IDs never collide with features 001 (T001–T117) or 002
 
 T074 (ajv), T077 (miniflare burst), T089 (deployed Worker), T103 (live-key
 eval), T116 (Durable Object runtime tests).
+
+## Phase 3b: evidence-governance audit (implemented, awaiting review)
+
+- [X] T373 Audit the publisher of every source behind the then-usable domains;
+  all three are Bank of Israel publications, so none is independent
+- [X] T374 Add `publisherId` to sources; count independence over publishing
+  institutions, not documents; build requires it
+- [X] T375 Remove the simulated approvals (`reviewedBy: "project owner"` on
+  13 records the owner had never seen); every record is now `pending`
+- [X] T376 Two-gate usability (independence AND approved review); build
+  rejects an approval without a named reviewer, `evidenceInspected: true`,
+  or either date
+- [X] T377 Preserve all evidence and domains — 15 listed, 0 usable, each
+  recording `blockedBy`
+- [X] T378 Engine states which gate blocks a provisional record
+- [X] T379 Regression tests: source independence, review status, provisional
+  behaviour, and that one gate alone is not enough
+- [X] T380 `approvedRegistryForTest()` fixture so detection logic is proven
+  without weakening the shipped gates
+- [X] T381 Log the audit in `data/brands/CORRECTIONS.md`
+
+## Phase 3c: securities filings as evidence (implemented, awaiting review)
+
+- [X] T384 Verify the three owner-supplied MAGNA filings. Decoded as
+  `windows-1255` (a UTF-8 fetch makes the Hebrew field labels unreadable);
+  each carries `אתר החברה` with the registrar number and transmission date
+- [X] T385 Determine the actual issuer: the **filing company**, not the Israel
+  Securities Authority. The ISA is the addressee (`לכבוד: רשות ניירות ערך`)
+  and MAGNA its platform, so the publisher is the bank and the attestation is
+  first-party. Pinned by test
+- [X] T386 Add `attestation` (`first_party`/`third_party`) to every source;
+  build rejects a source without it
+- [X] T387 Gate 1b: at least one third-party publisher per domain, so
+  self-attestation can corroborate but never stand alone. `blockedBy` becomes
+  an array
+- [X] T388 `publishedOn` per evidence item; `oldestEvidenceOn` /
+  `newestEvidenceOn` per domain; build **warns** (never fails) above
+  `EVIDENCE_WARN_AFTER_YEARS` — the 2010 FIBI filing triggers it. Blocking
+  would make the reviewer's judgement call for them
+- [X] T389 Attribution text no longer claims ownership: states what was
+  published, by how many institutions, how many third-party, and that it is
+  "not a live ownership check". Test forbids "owns"
+- [X] T390 Regression tests: publisher-is-the-filer, gate 1b on constructed
+  data and on the real file with the BOI sources stripped, the converse
+  (removing the filings returns domains to single-publisher), and the age
+  warning
+- [X] T391 Log in `data/brands/CORRECTIONS.md` as `2026-11-24-3`
+
+### Open — unblocks the registry
+
+- [ ] T382 Find ONE source published by a body other than the Bank of Israel
+  naming the five remaining two-BOI-publication domains (`discountbank.co.il`,
+  `mercantile.co.il`, `bankjerusalem.co.il`, `bank-yahav.co.il`,
+  `onezerobank.com`): clears gate 1 for all five at once. Each of these banks
+  also files with the ISA, so the method that worked for three domains should
+  extend — but those filings are first-party and need a third party alongside.
+  Attempted and failed: TASE/MAYA (403, JavaScript-only), crt.sh (502).
+  Untried third parties: Ministry of Communications, official app-store
+  listings
+- [ ] T392 Find a non-BOI source naming `bankleumi.co.il` specifically.
+  **This is what AC-M2-3 is blocked on** — the rn/m attack `bankleurni.co.il`
+  collides with `bankleumi`, and `leumi.co.il` clearing gate 1 does not help
+  because the skeletons differ
+- [ ] T393 Find a First International filing more recent than 2010 for
+  `fibi.co.il`. Does not change its publisher count, but it is the registry's
+  oldest evidence by twelve years and the one cheap strengthening available
+- [ ] T383 Owner review of the collected evidence in `brands.source.json`,
+  setting `review.status: "approved"` per record. **Owner-only; must not be
+  recorded on their behalf.** Three domains now wait on this alone, so review
+  — not research — is the binding constraint

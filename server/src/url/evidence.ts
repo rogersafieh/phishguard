@@ -49,8 +49,9 @@ export type EvidenceKind =
   /// link sent to a consumer. On its own it proves nothing.
   | 'suspicious_indicator'
   /// An evidence-backed ownership association from a named registry.
-  /// Reserved for a later milestone. States who a domain belongs to — never
-  /// that a URL or the page behind it is safe.
+  /// States who a domain belongs to — never that a URL or the page behind it
+  /// is safe. Produced from M2 onwards, and only by registry records that
+  /// meet the two-source evidence bar.
   | 'attribution'
   /// A neutral, checkable fact about the URL's structure.
   | 'observation'
@@ -71,7 +72,13 @@ export type EvidenceSource =
   /// The vendored link-shortener list.
   | 'shortener_list'
   /// This module's own structural rules.
-  | 'structural_rules';
+  | 'structural_rules'
+  /// The versioned, evidence-backed brand registry (M2).
+  | 'brand_registry'
+  /// The vendored UTS #39 confusables table (M2).
+  | 'unicode_confusables'
+  /// The ISOC-IL .il / .ישראל registration rules (M2).
+  | 'il_zone_policy';
 
 /// Stable evidence codes. Each one is a claim the engine can defend.
 export type EvidenceCode =
@@ -90,6 +97,16 @@ export type EvidenceCode =
   | 'destination_not_visible'
   /// More URLs than the engine will examine in one message.
   | 'too_many_urls'
+  /// No brand in the registry matched this host.
+  ///
+  /// Emitted on EVERY host, so that silence is never read as "checked and
+  /// fine". The registry holds a deliberately small, hand-verified set; a
+  /// host it does not recognise is simply unknown to it, not innocent.
+  | 'brand_registry_coverage'
+  /// The matching registry record is past its review-due date, so its
+  /// evidence may no longer reflect reality. The finding still appears, with
+  /// its staleness stated rather than hidden.
+  | 'brand_registry_stale'
   // --- observations ------------------------------------------------------
   /// The host contains at least one punycode (`xn--`) label. A fact about
   /// encoding. Many legitimate internationalised domains are punycode.
@@ -135,6 +152,52 @@ export type EvidenceCode =
   /// means "worth looking at"; it is not a verdict, and M1 derives no verdict
   /// from any indicator.
   | 'embedded_domain_in_subdomain'
+  // --- brand registry (M2) ------------------------------------------------
+  /// This registrable domain is one an authoritative publisher associated
+  /// with a named organisation. The ONLY `attribution` this engine emits.
+  ///
+  /// It answers "whose domain is this?" and nothing else. It is NOT a safety
+  /// claim: a real bank's real domain can serve a compromised page, a
+  /// vulnerable form, or a redirect elsewhere, and no reputation source was
+  /// consulted. The `basis` says so explicitly, and a test asserts it does.
+  | 'brand_domain_attribution'
+  /// The host's label is visually indistinguishable from a brand's — equal
+  /// after UTS #39 skeletonisation — while the registrable domain is not one
+  /// of that brand's. This is the homograph/typosquat signature that M1's
+  /// script-mixing rule is blind to by construction, because the imitation
+  /// may be written entirely in one script (`аррӏе.com`) or entirely in
+  /// ASCII (`bankleurni` for `bankleumi`, since `rn` and `m` are confusable).
+  ///
+  /// An indicator, never a verdict: two unrelated organisations can
+  /// legitimately have look-alike names, so this means "worth looking at".
+  | 'brand_confusable_host'
+  /// The label is byte-identical to a brand's but sits under a different
+  /// public suffix (`bankhapoalim.co.il` vs `bankhapoalim.com`).
+  ///
+  /// Deliberately an OBSERVATION, not an indicator. Brands routinely hold the
+  /// same name in several zones, and the registry cannot be assumed to list
+  /// every one — so treating this as suspicious would flag real banks' real
+  /// domains. It is recorded because it is a fact, not because it is a
+  /// finding.
+  | 'brand_label_other_suffix'
+  /// The host resembles a brand, but its registrable domain is known
+  /// legitimate infrastructure (a CDN, reverse proxy, hosting platform or
+  /// identity provider), where carrying a customer's brand name is normal.
+  | 'brand_resemblance_known_infrastructure'
+  // --- Israeli zone policy (M2) -------------------------------------------
+  /// The host sits in an Israeli zone that only a named class of body may
+  /// register — `gov.il`, `idf.il`, `muni.il`, `ac.il`, `k12.il`, `net.il`,
+  /// or their `.ישראל` equivalents.
+  ///
+  /// An OBSERVATION about who could have registered the name. Restricted
+  /// registration is not safety: a government site can be compromised,
+  /// misconfigured, or redirect elsewhere.
+  | 'il_restricted_zone'
+  /// A Hebrew name part using characters the .il rules forbid in a Hebrew
+  /// domain name, which permit only the letters alef to tav, digits and
+  /// hyphen. Such a name could not have been registered, so the displayed
+  /// name is not a real .il domain.
+  | 'invalid_hebrew_il_label'
   // --- absence -----------------------------------------------------------
   /// The engine found nothing suspicious. Explicitly not a statement that the
   /// URL is safe.

@@ -30,6 +30,9 @@ import type { UrlEvidence } from './evidence.ts';
 import { normaliseUrl } from './normalise.ts';
 import type { NormalisedUrl } from './normalise.ts';
 import { hasNonAscii, mixedScriptLabels } from './script.ts';
+import { brandEvidence } from './brand.ts';
+import type { BrandMatchOptions } from './brand.ts';
+import { ilZoneEvidence } from './il_zones.ts';
 
 /// Version of the engine as a whole, for corpus results and later A/B of rule
 /// changes.
@@ -67,8 +70,17 @@ export interface MessageUrlAnalysis {
   readonly engineVersion: string;
 }
 
+/// Options for one analysis run.
+///
+/// Additive and entirely optional, so every existing caller of
+/// `analyseUrlsInText(text)` keeps working unchanged (M1 contract).
+export type UrlEngineOptions = BrandMatchOptions;
+
 /// Extracts and analyses every URL in [text]. Pure; no I/O of any kind.
-export function analyseUrlsInText(text: string): MessageUrlAnalysis {
+export function analyseUrlsInText(
+  text: string,
+  options: UrlEngineOptions = {},
+): MessageUrlAnalysis {
   const { candidates, truncated } = extractCandidates(text);
   const urls: UrlAnalysis[] = [];
 
@@ -130,7 +142,7 @@ export function analyseUrlsInText(text: string): MessageUrlAnalysis {
       continue;
     }
 
-    evidence.push(...evidenceFor(url, candidate.rawHostRegion));
+    evidence.push(...evidenceFor(url, candidate.rawHostRegion, options));
 
     urls.push({
       index: candidate.index,
@@ -166,6 +178,7 @@ export function analyseUrlsInText(text: string): MessageUrlAnalysis {
 function evidenceFor(
   url: NormalisedUrl,
   rawHostRegion: string,
+  options: UrlEngineOptions,
 ): readonly UrlEvidence[] {
   const evidence: UrlEvidence[] = [];
 
@@ -331,6 +344,15 @@ function evidenceFor(
       ),
     );
   }
+
+  // M2: Israeli zone policy, then the brand registry. Both are additive and
+  // neither can produce a verdict — the strongest positive is `attribution`
+  // (ownership, not safety) and the strongest negative a
+  // `suspicious_indicator` (worth looking at, not a conclusion).
+  evidence.push(
+    ...ilZoneEvidence(url.publicSuffix, url.registrableDomain, rawHostRegion),
+  );
+  evidence.push(...brandEvidence(url, rawHostRegion, options));
 
   return evidence;
 }

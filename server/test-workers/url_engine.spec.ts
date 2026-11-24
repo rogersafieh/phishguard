@@ -24,8 +24,25 @@ import {
 } from '../src/url/psl.ts';
 import { mixedScriptLabels } from '../src/url/script.ts';
 import {
+  CONFUSABLES_VERSION,
+  areConfusable,
+  skeleton,
+} from '../src/url/skeleton.ts';
+import { prototypeCount } from '../src/url/skeleton.ts';
+import { CONFUSABLES_ENTRY_COUNT } from '../src/url/data/unicode/confusables_map.ts';
+import { usableAnchorCount } from '../src/url/brand.ts';
+import {
+  BRANDS,
+  BRAND_DOMAIN_COUNT,
+  BRAND_ENTRY_COUNT,
+  USABLE_DOMAIN_COUNT,
+} from '../src/url/data/brands/brand_registry.ts';
+import {
   ADVERSARIAL,
+  BRAND_ADVERSARIAL,
+  BRAND_LEGITIMATE,
   KNOWN_GAPS,
+  approvedRegistryForTest,
   LEGITIMATE,
   PROSE,
 } from '../test/url/corpus.ts';
@@ -104,6 +121,184 @@ describe('workerd implements the URL behaviour the engine relies on', () => {
     expect(decodeURIComponent(many.password)).toBe(
       'SECRET_PASSWORD@evil.example',
     );
+  });
+});
+
+describe('M2a: the confusable skeleton behaves the same in workerd', () => {
+  // The skeleton transform leans on two runtime services: NFD normalisation
+  // and String.fromCodePoint over astral planes (the table is full of
+  // mathematical alphanumerics above U+FFFF). Neither is this code's own, so
+  // asserting them only under Node would leave the headline capability
+  // unverified where it actually runs.
+  it('loads the whole vendored table', () => {
+    expect(prototypeCount()).toBe(CONFUSABLES_ENTRY_COUNT);
+    expect(CONFUSABLES_VERSION).toBe('18.0.0');
+  });
+
+  it('supports NFD normalisation', () => {
+    expect('é'.normalize('NFD')).toBe('é');
+    expect('é'.normalize('NFD').length).toBe(2);
+  });
+
+  it('round-trips astral code points, which the table uses heavily', () => {
+    // U+1D426 MATHEMATICAL BOLD SMALL M is one of the many astral sources
+    // that map to `rn`.
+    expect(String.fromCodePoint(0x1d426)).toBe('\u{1D426}');
+    expect(skeleton('\u{1D426}')).toBe('rn');
+  });
+
+  it('collapses a Cyrillic homograph onto its Latin prototype', () => {
+    expect(skeleton('аррӏе')).toBe(skeleton('apple'));
+    expect(areConfusable('аррӏе', 'apple')).toBe(true);
+  });
+
+  it('maps m to rn, which is what closes the rn/m class', () => {
+    expect(skeleton('bankleumi')).toBe(skeleton('bankleurni'));
+    expect(areConfusable('bankleumi', 'bankleurni')).toBe(true);
+  });
+
+  it('does not collapse genuinely different names', () => {
+    expect(areConfusable('fibi', 'mercantile')).toBe(false);
+    expect(areConfusable('leumi', 'hapoalim')).toBe(false);
+    expect(areConfusable('fibi', 'fibi')).toBe(false);
+  });
+
+  it('is idempotent, so a single mapping pass is correct', () => {
+    for (const value of ['аррӏе', 'bankleumi', 'ＧＯＶ', 'mercantile']) {
+      expect(skeleton(skeleton(value))).toBe(skeleton(value));
+    }
+  });
+});
+
+describe('M2a: the brand registry in workerd', () => {
+  // The SHIPPED registry has zero usable domains: no human has reviewed any
+  // record, and most are additionally short of an independent publisher.
+  // Detection is therefore proven against the approved fixture, exactly as
+  // under Node, and the shipped registry's silence is asserted separately
+  // below.
+  const registry = approvedRegistryForTest();
+
+  function codesWith(text: string): string[] {
+    return analyseUrlsInText(text, { registry })
+      .urls.flatMap((url) => url.evidence)
+      .filter((item) => item.kind === 'suspicious_indicator')
+      .map((item) => item.code);
+  }
+
+  it('loads with the same counts as under Node', () => {
+    expect(BRAND_ENTRY_COUNT).toBeGreaterThan(0);
+    expect(BRAND_DOMAIN_COUNT).toBeGreaterThan(0);
+    expect(usableAnchorCount()).toBe(USABLE_DOMAIN_COUNT);
+  });
+
+  it('ships zero usable domains until reviewed', () => {
+    expect(USABLE_DOMAIN_COUNT).toBe(0);
+    for (const brand of BRANDS) {
+      expect(brand.reviewStatus).toBe('pending');
+      expect(brand.reviewedBy).toBeNull();
+    }
+  });
+
+  it('produces no attribution from the shipped, unreviewed registry', () => {
+    const evidence =
+      analyseUrlsInText('https://www.fibi.co.il/private').urls[0]?.evidence ??
+      [];
+    expect(evidence.some((item) => item.kind === 'attribution')).toBe(false);
+    expect(evidence.map((item) => item.code)).toContain(
+      'brand_registry_coverage',
+    );
+  });
+
+  it('attributes an approved brand domain, without claiming safety', () => {
+    const evidence =
+      analyseUrlsInText('https://www.fibi.co.il/private', { registry })
+        .urls[0]?.evidence ?? [];
+    const attribution = evidence.find((item) => item.kind === 'attribution');
+    expect(attribution?.code).toBe('brand_domain_attribution');
+    expect(attribution?.basis).toMatch(/not a statement that the link is safe/i);
+    expect(attribution?.basis).toMatch(/independent publishing institutions/i);
+    // Nor claiming present-day control, which a dated source cannot show.
+    expect(attribution?.basis).toMatch(/not a live ownership check/i);
+    // And naming which voices are the organisation's own.
+    expect(attribution?.basis).toMatch(/the organisation's own filing/i);
+  });
+
+  it('counts the banks\' own filings as publishers, not as third parties', () => {
+    // The governance model, asserted in the runtime that ships. The three
+    // domains a bank's own securities filing corroborates have cleared
+    // independence; none has cleared review.
+    const independent = BRANDS.flatMap((brand) => brand.domains)
+      .filter((record) => record.independence === 'independent')
+      .map((record) => record.domain)
+      .sort();
+    expect(independent).toEqual([
+      'bankhapoalim.co.il',
+      'fibi.co.il',
+      'leumi.co.il',
+    ]);
+    for (const record of BRANDS.flatMap((brand) => brand.domains)) {
+      expect(record.usable).toBe(false);
+      expect(record.blockedBy).toContain('review');
+      // Self-attestation never counts towards third-party corroboration, so
+      // no domain may claim more third parties than publishers.
+      expect(record.thirdPartyPublisherCount).toBeLessThanOrEqual(
+        record.publisherCount,
+      );
+    }
+  });
+
+  it('detects the rn/m impersonation of an approved brand', () => {
+    expect(codesWith('https://rnercantile.co.il/login')).toContain(
+      'brand_confusable_host',
+    );
+  });
+
+  it('detects a cross-script homograph via the host as written', () => {
+    // The canonical host here is punycode, so this only works because the
+    // raw spelling is skeletonised too.
+    expect(codesWith('https://discountbаnk.co.il/he/login')).toContain(
+      'brand_confusable_host',
+    );
+  });
+
+  it('never flags a domain the registry lists, reviewed or not', () => {
+    for (const brand of BRANDS) {
+      for (const record of brand.domains) {
+        for (const options of [{}, { registry }]) {
+          const codes = analyseUrlsInText(`https://${record.domain}/`, options)
+            .urls.flatMap((url) => url.evidence)
+            .filter((item) => item.kind === 'suspicious_indicator')
+            .map((item) => item.code)
+            .filter((code) => code.startsWith('brand_'));
+          expect(codes).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('applies the Israeli zone policy', () => {
+    const codes = (
+      analyseUrlsInText('https://www.gov.il/he/service/renew-passport')
+        .urls[0]?.evidence ?? []
+    ).map((item) => item.code);
+    expect(codes).toContain('il_restricted_zone');
+  });
+
+  it('rejects a Hebrew .il label that the rules forbid', () => {
+    // Zone policy comes from published registration rules, not the registry,
+    // so it works regardless of review status.
+    expect(indicatorCodes('https://בָּנק.co.il/')).toContain(
+      'invalid_hebrew_il_label',
+    );
+  });
+
+  it('still emits no risk score of any kind', () => {
+    const serialised = JSON.stringify(
+      analyseUrlsInText('https://rnercantile.co.il/login', { registry }),
+    );
+    for (const forbidden of ['score', 'risk', 'confidence', 'probability']) {
+      expect(serialised.toLowerCase()).not.toContain(forbidden);
+    }
   });
 });
 
@@ -221,6 +416,47 @@ describe('the whole corpus, re-run in workerd', () => {
       // dropped. It deliberately does NOT assert the absence of a finding,
       // which would lock the gap in place.
       expect(analyseUrlsInText(text).urls).toHaveLength(1);
+    },
+  );
+
+  it.each(BRAND_ADVERSARIAL.map((c) => [c.why, c.text, c.expect] as const))(
+    'brand adversarial: %s',
+    (_why, text, expected) => {
+      // Against the approved fixture: the shipped registry is unreviewed and
+      // single-publisher, so it anchors nothing.
+      const codes = analyseUrlsInText(text, {
+        registry: approvedRegistryForTest(),
+      })
+        .urls.flatMap((url) => url.evidence)
+        .filter((item) => item.kind === 'suspicious_indicator')
+        .map((item) => item.code);
+      expect(codes.length).toBeGreaterThan(0);
+      if (expected !== undefined) {
+        expect(codes).toContain(expected);
+      }
+    },
+  );
+
+  it.each(BRAND_LEGITIMATE.map((c) => [c.why, c.text] as const))(
+    'brand legitimate (no M2a indicator, even once approved): %s',
+    (_why, text) => {
+      // Scoped to M2a's own sources: M1's indicators on a given host are
+      // pinned by M1's tests, including the documented CDN case. Run against
+      // the APPROVED fixture, which is the harder case — a provisional
+      // registry trivially flags nothing.
+      const m2a = analyseUrlsInText(text, {
+        registry: approvedRegistryForTest(),
+      })
+        .urls.flatMap((url) => url.evidence)
+        .filter(
+          (item) =>
+            item.kind === 'suspicious_indicator' &&
+            (item.source === 'brand_registry' ||
+              item.source === 'unicode_confusables' ||
+              item.source === 'il_zone_policy'),
+        )
+        .map((item) => item.code);
+      expect(m2a).toEqual([]);
     },
   );
 });

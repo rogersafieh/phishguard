@@ -12,11 +12,15 @@ import { analyseUrlsInText } from '../../src/url/index.ts';
 import type { UrlEvidence } from '../../src/url/index.ts';
 import {
   ADVERSARIAL,
+  BRAND_ADVERSARIAL,
+  BRAND_LEGITIMATE,
+  BRAND_OBSERVATIONS,
   DOCUMENTED_FALSE_POSITIVE_MODES,
   KNOWN_GAPS,
   LEGITIMATE,
   PROSE,
   PSL_RESOLVES_THESE,
+  approvedRegistryForTest,
 } from './corpus.ts';
 
 function indicators(text: string): UrlEvidence[] {
@@ -182,6 +186,8 @@ describe('every code keeps the kind it was designed with', () => {
     public_suffix_unknown: 'limitation',
     destination_not_visible: 'limitation',
     too_many_urls: 'limitation',
+    brand_registry_coverage: 'limitation',
+    brand_registry_stale: 'limitation',
     punycode_host: 'observation',
     idn_host: 'observation',
     shortened_link: 'observation',
@@ -189,12 +195,18 @@ describe('every code keeps the kind it was designed with', () => {
     non_default_port: 'observation',
     subdomain_depth: 'observation',
     hostlike_string_in_path: 'observation',
+    brand_label_other_suffix: 'observation',
+    brand_resemblance_known_infrastructure: 'observation',
+    il_restricted_zone: 'observation',
+    brand_domain_attribution: 'attribution',
     bidi_control_in_url: 'suspicious_indicator',
     userinfo_present: 'suspicious_indicator',
     userinfo_hostlike: 'suspicious_indicator',
     raw_ip_host: 'suspicious_indicator',
     mixed_script_label: 'suspicious_indicator',
     embedded_domain_in_subdomain: 'suspicious_indicator',
+    brand_confusable_host: 'suspicious_indicator',
+    invalid_hebrew_il_label: 'suspicious_indicator',
     no_evidence_found: 'unknown',
   };
 
@@ -205,6 +217,9 @@ describe('every code keeps the kind it was designed with', () => {
       ...LEGITIMATE,
       ...KNOWN_GAPS,
       ...DOCUMENTED_FALSE_POSITIVE_MODES,
+      ...BRAND_ADVERSARIAL,
+      ...BRAND_LEGITIMATE,
+      ...BRAND_OBSERVATIONS,
       { text: 'http://example.com:8080/x', why: 'port + http' },
       { text: 'https://a.b.c.d.example.com/x', why: 'depth' },
       { text: 'https://evil.ru/bankleumi.co.il/login', why: 'host in path' },
@@ -220,8 +235,31 @@ describe('every code keeps the kind it was designed with', () => {
       },
     ];
 
-    for (const testCase of everything) {
-      const result = analyseUrlsInText(testCase.text);
+    const runs = everything.map((testCase) => analyseUrlsInText(testCase.text));
+
+    // Several registry codes are unreachable with the SHIPPED registry,
+    // which has zero usable domains: both its evidence sources are Bank of
+    // Israel publications, and no human has reviewed the records. They are
+    // reached here through the approved test fixture, so this table still
+    // guards every code's kind.
+    const approved = approvedRegistryForTest();
+    for (const testCase of [...BRAND_ADVERSARIAL, ...BRAND_OBSERVATIONS]) {
+      runs.push(analyseUrlsInText(testCase.text, { registry: approved }));
+    }
+    runs.push(analyseUrlsInText('https://www.fibi.co.il/', { registry: approved }));
+    // `brand_registry_stale` additionally needs a clock, because the engine
+    // reads none of its own (it stays pure).
+    runs.push(
+      analyseUrlsInText('https://www.fibi.co.il/', {
+        registry: approved.map((brand) => ({
+          ...brand,
+          reviewDueOn: '2026-01-02',
+        })),
+        now: '2099-01-01',
+      }),
+    );
+
+    for (const result of runs) {
       const items = [
         ...result.messageEvidence,
         ...result.urls.flatMap((url) => url.evidence),
@@ -274,8 +312,21 @@ describe('the rules the owner set, as executable assertions', () => {
     );
   });
 
-  it('rule 2: nothing in M1 can assert a URL is malicious', () => {
-    const everything = [...ADVERSARIAL, ...LEGITIMATE, ...KNOWN_GAPS];
+  it('rule 2: nothing here can assert a URL is malicious', () => {
+    // Unchanged from M1 and still absolute: no threat-intelligence feed is
+    // integrated, so maliciousness cannot be verified. M2a makes
+    // `attribution` reachable — deliberately, since the registry now exists —
+    // so the former assertion that attribution is impossible has been
+    // replaced by the sharper one below: attribution may state ownership and
+    // must never state safety.
+    const everything = [
+      ...ADVERSARIAL,
+      ...LEGITIMATE,
+      ...KNOWN_GAPS,
+      ...BRAND_ADVERSARIAL,
+      ...BRAND_LEGITIMATE,
+      ...BRAND_OBSERVATIONS,
+    ];
     for (const testCase of everything) {
       const result = analyseUrlsInText(testCase.text);
       for (const url of result.urls) {
@@ -283,15 +334,37 @@ describe('the rules the owner set, as executable assertions', () => {
           assert.notEqual(
             item.kind,
             'verified_malicious',
-            'M1 integrates no feed; it cannot verify maliciousness',
-          );
-          assert.notEqual(
-            item.kind,
-            'attribution',
-            'M1 has no brand registry; it cannot attribute ownership',
+            'no feed is integrated; maliciousness cannot be verified',
           );
         }
       }
+    }
+  });
+
+  it('correction 5: an attribution never claims the link is safe', () => {
+    // The owner's standing rule, and the reason there is no `verified_benign`
+    // kind at all. Asserted on the text, because the text is what a reader
+    // acts on. Runs against the approved fixture, since the shipped registry
+    // produces no attribution at all until it is reviewed.
+    const result = analyseUrlsInText('https://www.fibi.co.il/private', {
+      registry: approvedRegistryForTest(),
+    });
+    const attributions = (result.urls[0]?.evidence ?? []).filter(
+      (item) => item.kind === 'attribution',
+    );
+    assert.equal(attributions.length, 1, 'expected exactly one attribution');
+    for (const item of attributions) {
+      assert.match(item.basis, /not a statement that the link is safe/i);
+      // And the narrower claim the owner drew in the governance review: a
+      // published association is not proof of present-day control. The
+      // evidence behind this very domain includes a 2010 filing.
+      assert.match(item.basis, /not a live ownership check/i);
+      assert.match(item.basis, /who controls the domain today/i);
+      assert.doesNotMatch(
+        item.basis,
+        /\b(owns|currently owns|is owned by)\b/i,
+        'an attribution must not assert present ownership',
+      );
     }
   });
 
