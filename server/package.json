@@ -11,7 +11,10 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:workers": "vitest run",
+    "build:psl": "node scripts/build_psl.mjs",
+    "bench:url": "node scripts/bench_url.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",
