@@ -19,6 +19,7 @@ import 'package:phishguard/core/errors/app_error.dart';
 import 'package:phishguard/data/analysis/analysis_api.dart';
 import 'package:phishguard/data/analysis/install_token.dart';
 import 'package:phishguard/data/connectivity/connectivity_service.dart';
+import 'package:phishguard/data/urlcheck/url_check_api.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
 import 'package:phishguard/domain/analysis/risk_level.dart';
 import 'package:phishguard/domain/analysis/risk_report.dart';
@@ -136,6 +137,137 @@ class FakeAnalysisApi implements AnalysisApi {
     }
     return response;
   }
+}
+
+// --- FR-24: the AI-free link check ------------------------------------------
+
+/// A [UrlCheckApi] stand-in that returns canned JSON and records every body it
+/// was asked to send.
+///
+/// `sentBodies` being empty is how a test proves **nothing was transmitted** —
+/// the central consent assertion for this flow.
+class FakeUrlCheckApi implements UrlCheckApi {
+  /// Creates a fake returning [response], or throwing [error] when set.
+  FakeUrlCheckApi({Map<String, dynamic>? response, this.error})
+      : response = response ?? validCheckUrlJson();
+
+  /// The canned success payload.
+  Map<String, dynamic> response;
+
+  /// When set, `check` throws this instead of returning.
+  Exception? error;
+
+  /// When set, `check` parks on this before responding, so a test can observe
+  /// the pending state.
+  Completer<void>? gate;
+
+  /// Every request body this fake was given, in order.
+  final List<Map<String, dynamic>> sentBodies = <Map<String, dynamic>>[];
+
+  /// The `text` field of each recorded body — what was actually uploaded.
+  List<String> get sentTexts =>
+      sentBodies.map((body) => body['text'] as String).toList();
+
+  @override
+  Future<Map<String, dynamic>> check({
+    required Map<String, dynamic> body,
+    required String installToken,
+    required String clientVersion,
+    Object? cancelToken,
+  }) async {
+    sentBodies.add(body);
+
+    final hold = gate;
+    if (hold != null) {
+      final token = cancelToken;
+      if (token is CancelToken) {
+        await Future.any<void>(<Future<void>>[hold.future, token.whenCancel]);
+        if (token.isCancelled) {
+          throw const CancelledError();
+        }
+      } else {
+        await hold.future;
+      }
+    }
+
+    final failure = error;
+    if (failure != null) {
+      throw failure;
+    }
+    return response;
+  }
+}
+
+/// Builds one finding in the wire shape.
+Map<String, dynamic> checkFinding({
+  required String kind,
+  required String code,
+  String source = 'structural_rules',
+  String sourceVersion = 'structural-rules-1',
+}) {
+  return <String, dynamic>{
+    'kind': kind,
+    'code': code,
+    'source': source,
+    'sourceVersion': sourceVersion,
+  };
+}
+
+/// A schema-valid `/v1/check-url` response.
+///
+/// Defaults to the shape the shipped engine really produces for a deceptive
+/// subdomain: one indicator, one registry-coverage limitation, and a
+/// registrable domain that differs from the host.
+Map<String, dynamic> validCheckUrlJson({
+  List<Map<String, dynamic>>? urls,
+  List<Map<String, dynamic>> messageFindings = const <Map<String, dynamic>>[],
+  String requestId = '9f4a1e02-3c14-4b9b-8a7a-9d7c0b2d3e1f',
+}) {
+  return <String, dynamic>{
+    'requestId': requestId,
+    'urls': urls ??
+        <Map<String, dynamic>>[
+          <String, dynamic>{
+            'index': 0,
+            'host': 'bankleumi.co.il.evil.ru',
+            'registrableDomain': 'evil.ru',
+            'publicSuffix': 'ru',
+            'scheme': 'https',
+            'hadExplicitScheme': true,
+            'findings': <Map<String, dynamic>>[
+              checkFinding(
+                kind: 'suspicious_indicator',
+                code: 'embedded_domain_in_subdomain',
+                source: 'public_suffix_list',
+                sourceVersion: 'psl-2026-11-10',
+              ),
+              checkFinding(
+                kind: 'limitation',
+                code: 'brand_registry_coverage',
+                source: 'brand_registry',
+                sourceVersion: '2026-11-24-3',
+              ),
+            ],
+          },
+        ],
+    'messageFindings': messageFindings,
+    'engineVersion': 'url-engine-m1',
+    'policyVersion': 'url-check-1',
+    'checkedAt': '2026-11-24T10:30:00.000Z',
+  };
+}
+
+/// Overrides that keep the link-check flow offline and deterministic.
+List<Override> linkCheckOverrides({
+  FakeUrlCheckApi? api,
+  bool online = true,
+}) {
+  return <Override>[
+    urlCheckApiProvider.overrideWithValue(api ?? FakeUrlCheckApi()),
+    connectivityServiceProvider
+        .overrideWithValue(FakeConnectivityService(online: online)),
+    installTokenProvider.overrideWith((ref) async => 'a' * 40),
+  ];
 }
 
 /// A schema-valid analyze response.

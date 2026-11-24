@@ -1,9 +1,15 @@
 // Public surface of the URL evidence engine (Feature 3, Milestones 1 and 2a).
 //
-// The engine is deliberately NOT wired into the router or `/v1/analyze` yet
-// (owner decision Q5): it is a pure, reusable backend module with its own
-// tests. A later milestone adds an independent URL-check endpoint that works
-// without Anthropic credentials, at which point this is what it calls.
+// WHERE THIS IS CALLED FROM
+// -------------------------
+// `routes/check_url.ts` — `POST /v1/check-url` (FR-24, Feature 004). That
+// route calls `analyseUrlsInText` and projects the result onto the wire; it
+// contains no parsing, no Public Suffix logic, no brand logic and no evidence
+// construction, because this module owns all four.
+//
+// Still NOT wired into `/v1/analyze` (owner decision Q5). The AI path and the
+// structural path remain separate endpoints, and only the structural one works
+// without Anthropic credentials — which is the property FR-24 exists to give.
 //
 // Guarantees this module makes, each with a test behind it:
 //  - zero network requests, zero DNS, zero file I/O at request time;

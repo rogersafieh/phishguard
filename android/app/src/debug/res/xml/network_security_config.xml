@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DEBUG BUILDS ONLY. This file lives in `src/debug/`, so it is compiled into
+  debug APKs and is absent from release builds entirely.
+
+  WHY IT EXISTS
+  Constitution III requires all client traffic to use HTTPS and plaintext
+  requests to be refused. Verifying FR-24 against a locally running Cloudflare
+  Worker (`wrangler dev`) means talking to `http://10.0.2.2:8787` — the host
+  machine's loopback as seen from an Android emulator — which Android 9+ blocks
+  by default. Without this file the emulator check cannot be exercised at all.
+
+  WHY IT IS SAFE
+  `cleartextTrafficPermitted="false"` is the base, so cleartext stays forbidden
+  everywhere. The single exception is `10.0.2.2`, which is not a routable
+  internet address: it is the emulator's alias for the development host. A real
+  device has no such address, and a release build does not contain this file,
+  so no shipped configuration permits plaintext to anywhere.
+
+  DO NOT add a real hostname here, and do not move this file to `src/main/`.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

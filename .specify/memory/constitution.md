@@ -1,4 +1,48 @@
-# PhishGuard AI Constitution
+﻿# PhishGuard AI Constitution
+
+<!--
+Sync Impact Report — v2.1.0 → v2.2.0 (MINOR)
+Date: 2026-11-24
+Motivation: PRD Amendment 002 (docs/PRD_AMENDMENT_002_ai_free_url_check.md) adds
+FR-24, the AI-free URL structural check, exposing the deterministic URL evidence
+engine (Feature 3 / M1+M2a) through its own endpoint and its own user flow so the
+product can analyse something useful when no Anthropic key is configured.
+
+Principles changed:
+ - IV (Trustworthy Analysis) — EXPANDED. The four-category rule is scoped to
+   outputs that make a risk assessment, and a new clause permits — and in one
+   case requires — emitting NO level where a check did not examine what a level
+   would claim. This tightens the no-false-certainty rule rather than relaxing
+   it: it closes the loophole by which a structural-only check could report
+   `low` and be read as "nothing significant found".
+ - VIII (MVP Scope Discipline) — envelope extended with FR-24; the post-MVP
+   exclusion list is unchanged.
+ - Platform/Data/Service Constraints — API surface gains POST /v1/check-url;
+   the rate-limiting clause gains the separate AI-cost-free bucket, which is
+   still bounded because it consumes hosting quota; a new clause forbids
+   third-party URL submission and any network access to a checked URL **on the
+   FR-24 offline structural path**, paired with a clause that defers rather
+   than forbids a future, separately specified network-based verification
+   capability behind five preconditions (own spec, security + privacy review,
+   commercial/licensing assessment, consent design, recorded owner approval).
+   That pairing authorises nothing now: it keeps the absolute restriction on
+   the path that exists while refusing to legislate against work not yet
+   specified.
+
+Wording scoped at the owner's direction (2026-11-24): the original clause read
+"No network access to a checked URL, ever", which would have permanently
+prohibited capabilities the project may legitimately specify later. The
+restriction is unchanged in force for the FR-24 path; only its reach over
+unwritten future features was narrowed.
+
+Templates/artefacts requiring no change: plan, tasks and spec templates;
+specs/001-text-paste-analysis/*; specs/002-shared-text-intake/*.
+Added artefacts: docs/PRD_AMENDMENT_002_ai_free_url_check.md,
+specs/004-link-check-flow/{spec,plan,tasks}.md.
+
+Deferred: nothing. No principle was removed, inverted, or weakened, so this is
+MINOR rather than MAJOR.
+-->
 
 <!--
 Sync Impact Report — v2.0.0 → v2.1.0 (MINOR)
@@ -79,17 +123,33 @@ and KPI commitments collapse if a key leaks, if the model is instructable by the
 or if a malformed response is rendered as a valid verdict.
 
 ### IV. Trustworthy Analysis — Categorical Risk, No False Certainty
-Risk MUST be expressed using exactly the four categories `low`, `medium`, `high`,
-`unknown`, shown to the user in Hebrew with both a word and an icon — never colour alone
+Where an output *does* make a risk assessment, risk MUST be expressed using exactly the
+four categories `low`, `medium`, `high`, `unknown`, shown to the user in Hebrew with both
+a word and an icon — never colour alone
 (NFR-08). The UI, API, logs, chat (post-MVP), and shared summaries MUST NOT display a
 numeric probability, confidence percentage, or any wording that guarantees content is safe
 ("100% safe", "95% phishing", "confirmed legitimate"). Every report MUST include at least
 one reason and one recommended action (FR-08), the limits of the evaluation (FR-09), and
 an independent-verification suggestion even at `low` (PRD §2 "Result Definition"). Service
 failures MUST be shown as failures, never silently downgraded to `low` (FR-12, flow §9).
+
+**No level is also an answer.** An analysis that did not examine what a level would
+claim MUST NOT emit one. Specifically, a deterministic structural check of a URL
+(FR-24) MUST NOT report `low` merely because it found no structural indicator: `low`
+means "no significant signs were detected in the input" (PRD §11), and a check that
+read neither the message nor any reputation source has not established that. Such an
+output MUST instead present its evidence, classified, alongside an explicit statement
+of what it did not examine, and MUST NOT be labelled a report (`דוח`) in any surface.
+Introducing a mapping from evidence to a risk level requires a calibrated, tested rule
+set and a PRD amendment; until both exist, there is no mapping.
+
+Conversely, the absence of findings MUST NEVER be rendered as an empty result or a
+reassurance. Every evidence-bearing output MUST state explicitly that nothing found is
+not the same as nothing present.
 **Rationale:** The proposal's illustrative "95% phishing" was explicitly rejected by the
 PRD because the model is not calibrated. Over-confident output causes exactly the harm the
-product exists to prevent.
+product exists to prevent — and a cheap check that borrows the vocabulary of an
+expensive one is over-confident output wearing a different hat.
 
 ### V. Hebrew-First Design & Accessibility
 The Android UI MUST be built Hebrew-first, right-to-left, with correct bidi handling for
@@ -147,7 +207,8 @@ for a solo developer while still protecting the behaviours that actually matter.
 ### VIII. MVP Scope Discipline
 The MVP MUST implement screens S01 (Home), S02 (Input & Scan), S03 (Report),
 S04 (History), and S06 (Settings & Privacy), plus FR-01 through FR-17, FR-23
-(inbound shared-text intake, per PRD Amendment 001), and NFR-01 through
+(inbound shared-text intake, per PRD Amendment 001), FR-24 (AI-free URL
+structural check, per PRD Amendment 002), and NFR-01 through
 NFR-15. The AI consultation chat (S05, FR-19), QR camera scanning (FR-18), history
 free-text search (FR-20), statistics (FR-21), and fraud-alert feed (FR-22) are
 post-MVP ("Should" / "Could" in PRD §7) and MUST NOT be implemented, shipped, or exposed
@@ -179,9 +240,41 @@ fixed deadline.
 - **Network boundary.** The Flutter app talks ONLY to the project-owned HTTPS proxy
   server. Direct calls from the client to any third-party OCR/LLM/analytics/fraud-feed
   endpoint are forbidden.
-- **API surface (per PRD §11).** `POST /v1/ocr`, `POST /v1/analyze`, plus
+- **API surface (per PRD §11, as amended).** `POST /v1/ocr`, `POST /v1/analyze`,
+  `POST /v1/check-url` (FR-24, Amendment 002), plus
   `POST /v1/chat` (post-MVP). Each request carries a `requestId` for idempotency and
   cancellation. Server-side request timeout 30 s; no silent client retries.
+- **The FR-24 offline structural analysis path MUST make no network access to a
+  checked URL.** On that path — `POST /v1/check-url` and the `src/url/` engine it
+  calls — the code MUST NOT fetch, resolve, probe or follow the address it is
+  given: no HTTP request, no DNS query, no redirect expansion, no certificate
+  retrieval. It MUST NOT forward the URL to any third-party scanning, reputation
+  or threat-intelligence service. The URL reaches the project's own Worker and
+  stops there; a limitation is reported instead of a lookup (PRD §11, FR-24).
+  This restriction is absolute **for this path** and is not weakened by the
+  clause below.
+- **Future network-based URL verification is deferred, not forbidden.** This
+  constitution does not permanently rule out a separately specified
+  threat-intelligence, reputation or advanced URL-verification capability. Such a
+  capability MUST NOT be built on, bolted onto, or smuggled into the FR-24 path;
+  it requires its own specification and, before any implementation, ALL of:
+  1. a PRD amendment and Spec Kit specification of its own;
+  2. a security review and a privacy review, covering what leaves the device,
+     what a third party would learn, and what is retained;
+  3. a commercial and licensing assessment of the data source, including terms
+     of use, redistribution rights and cost;
+  4. an appropriate consent design — a user whose URL would be sent to an
+     outside party MUST be told which party, and MUST confirm;
+  5. explicit project-owner approval, recorded.
+
+  **This clause authorises no network-based functionality now.** Until all five
+  are satisfied for a named capability, the preceding restriction governs every
+  URL path in the product.
+- **`/v1/check-url` MUST operate with no AI provider configured.** It MUST NOT
+  require `ANTHROPIC_API_KEY`, MUST NOT call a provider, and MUST NOT reserve or
+  settle AI-provider cost budget. A deployment missing every AI secret MUST still
+  serve it. "AI-free" means no AI-provider cost; the endpoint still consumes
+  hosting request quota, CPU time and Durable Object operations.
 - **AI output schema.** Server MUST validate and return only
   `{ riskLevel, findings[], summary, actions, limitations, modelVersion, policyVersion }`.
   Any other shape is a failure, not a report.
@@ -191,7 +284,14 @@ fixed deadline.
   MUST NOT be committed; `.env` and equivalents MUST be gitignored. No hard-coded
   endpoints that bypass the proxy.
 - **Rate limiting.** Server enforces ≤ 10 analyses per 10 minutes per install token
-  and a daily global ceiling per the project budget (NFR-15). The install token is
+  and a daily global ceiling per the project budget (NFR-15). The AI-free URL check
+  is metered in a **separate bucket** — ≤ 30 per 10 minutes per install token, ≤ 180
+  per hour per IP — which MUST NOT consume the analysis allowance and MUST NOT be
+  recorded against the AI provider's daily cost ceiling, because it incurs no
+  AI-provider cost (NFR-15 as amended). It DOES consume hosting request quota, CPU
+  time and Durable Object operations, so it MUST still be bounded: an endpoint with
+  no AI cost is not an endpoint with no cost, and it remains an abuse surface. The
+  install token is
   non-identifying and is not used for cross-device tracking.
 - **Logging.** Logs MUST contain only `requestId`, duration, and error code — never
   content, full URLs, or secrets (NFR-07).
@@ -271,4 +371,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-23
+**Version**: 2.2.0 | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-24

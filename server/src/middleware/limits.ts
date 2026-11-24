@@ -55,6 +55,68 @@ function rejectIfLimited(decision: LimitDecision): void {
   }
 }
 
+// --- FR-24: the AI-free link check (T410) -----------------------------------
+
+/// Prefix that makes the link-check buckets SEPARATE from the analysis ones.
+///
+/// `idFromName` maps a distinct name to a distinct Durable Object instance, so
+/// `urlcheck:<token>` and `<token>` are different sliding windows that cannot
+/// drain each other. That separation is the requirement: a check that costs no
+/// AI-provider spend must not consume a user's paid-analysis allowance
+/// (NFR-15 as amended).
+export const URL_CHECK_BUCKET_PREFIX = 'urlcheck:';
+
+/// Link checks allowed per install token per 10 minutes.
+///
+/// Higher than the analysis limit (10) for one reason only: the marginal cost
+/// of a link check is infrastructure — Workers CPU, request quota and the
+/// Durable Object operations backing these very windows — rather than metered
+/// AI tokens. That is orders of magnitude cheaper per request; it is **not
+/// free**. The limit is finite because the daily request allowance is finite
+/// and an endpoint with no AI cost is still an abuse surface.
+export const URL_CHECK_INSTALL_LIMIT = 30;
+/// Matches NFR-15's 10-minute analysis window so the two are easy to compare.
+export const URL_CHECK_INSTALL_WINDOW_MS = 600_000;
+/// Per-IP backstop against install-token rotation: 3× the analyze fallback.
+export const URL_CHECK_IP_LIMIT = 180;
+export const URL_CHECK_IP_WINDOW_MS = 3_600_000;
+
+/// Runs the install → IP buckets for a link check, and NOTHING ELSE.
+///
+/// Deliberately absent, and a test asserts each stays absent:
+///
+///  - **no `CostCeiling.reserve()`.** That ceiling meters AI-provider spend,
+///    and there is no provider call to pay for. Reserving would let AI-free
+///    traffic exhaust the AI budget and would create a booking that must be
+///    settled — a liability with no corresponding provider spend. The
+///    infrastructure cost of this request is real but is not what that
+///    ceiling tracks; it is bounded by the two windows above.
+///  - **no `requireProviderConfigured`.** The whole point of FR-24 is to work
+///    with no `ANTHROPIC_API_KEY` at all.
+///
+/// Returns nothing, because there is nothing to reconcile afterwards.
+export async function enforceUrlCheckLimits(
+  env: Env,
+  installToken: string,
+  clientIp: string,
+): Promise<void> {
+  const install = await env.INSTALL_LIMITER
+    .get(env.INSTALL_LIMITER.idFromName(`${URL_CHECK_BUCKET_PREFIX}${installToken}`))
+    .check({
+      limit: URL_CHECK_INSTALL_LIMIT,
+      windowMs: URL_CHECK_INSTALL_WINDOW_MS,
+    });
+  rejectIfLimited(install);
+
+  const ip = await env.IP_LIMITER
+    .get(env.IP_LIMITER.idFromName(`${URL_CHECK_BUCKET_PREFIX}${clientIp}`))
+    .check({
+      limit: URL_CHECK_IP_LIMIT,
+      windowMs: URL_CHECK_IP_WINDOW_MS,
+    });
+  rejectIfLimited(ip);
+}
+
 /// Runs InstallRateLimiter.check() → IpRateLimiter.check() → CostCeiling
 /// .reserve() in order, short-circuiting on the first rejection.
 export async function enforceLimits(

@@ -1,4 +1,4 @@
-# Feature Specification: 003 — Real URL and Domain Verification
+﻿# Feature Specification: 003 — Real URL and Domain Verification
 
 **Traces to:** FR-07 (+ its footnote), FR-08, FR-09, NFR-12, NFR-13, US-01, S03
 **Constitution:** v2.1.0 — Principles II, III, IV, VI, VII, IX
@@ -188,6 +188,14 @@ The runtime tests therefore run at the older date. Nothing under test is gated
 by a compatibility flag, but re-pin when the toolchain is next updated.
 
 ---
+
+> **Update, 2026-11-24:** the engine is now reachable from the client through
+> `POST /v1/check-url` (FR-24, `specs/004-link-check-flow/`). The M2a
+> evidence gates are **unchanged** by that work, and because no registry record
+> has cleared human review, the user-facing flow currently produces no brand
+> attribution and no impersonation finding for any URL — only M1's structural
+> findings and the `.il` zone observations. Owner review of the registry
+> (T383) is what activates brand detection in the product.
 
 ## M2a — brand impersonation, as built
 

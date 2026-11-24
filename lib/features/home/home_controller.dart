@@ -33,3 +33,12 @@ void startNewCheck(WidgetRef ref, BuildContext context) {
   ref.read(inputControllerProvider.notifier).reset();
   unawaited(context.push('/input'));
 }
+
+/// Opens the AI-free link check (FR-24).
+///
+/// Takes no [WidgetRef]: the link-check screen holds its paste text in widget
+/// state, which is created empty, so there is nothing to reset here. The
+/// *result* of a previous check is reset when the user leaves that flow.
+void startLinkCheck(BuildContext context) {
+  unawaited(context.push('/link'));
+}

@@ -11,6 +11,8 @@ import 'package:phishguard/features/home/home_screen.dart';
 import 'package:phishguard/features/input/consent_step.dart';
 import 'package:phishguard/features/input/input_screen.dart';
 import 'package:phishguard/features/input/offline_indicator.dart';
+import 'package:phishguard/features/linkcheck/link_input_screen.dart';
+import 'package:phishguard/features/linkcheck/link_result_screen.dart';
 import 'package:phishguard/features/report/report_screen.dart';
 import 'package:phishguard/features/sharing/shared_text_listener.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
@@ -101,6 +103,25 @@ GoRouter createAppRouter({String initialLocation = '/home'}) => GoRouter(
         GoRoute(
           path: '/report',
           builder: (context, state) => const ReportScreen(),
+        ),
+        // FR-24: the AI-free link check. `/link` is inside the same shell as
+        // the compose screens, because it is a screen the user can be on with
+        // no connection and the offline banner belongs above it. `/link/result`
+        // is outside, for the same reason `/report` is: once a request is in
+        // flight a connectivity banner adds nothing the failure state does not
+        // already explain.
+        ShellRoute(
+          builder: (context, state, child) => ComposeShell(child: child),
+          routes: <RouteBase>[
+            GoRoute(
+              path: '/link',
+              builder: (context, state) => const LinkInputScreen(),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/link/result',
+          builder: (context, state) => const LinkResultScreen(),
         ),
       ],
     );

@@ -19,9 +19,11 @@ import { ApiError, errorResponse } from './errors.ts';
 import { logRequest, type LogSink } from './middleware/logging.ts';
 import { requireInstallToken } from './middleware/auth.ts';
 import { requireProviderConfigured } from './middleware/config.ts';
-import { enforceLimits } from './middleware/limits.ts';
+import { enforceLimits, enforceUrlCheckLimits } from './middleware/limits.ts';
 import { parseAnalyzeRequest } from './schemas/analyze_request.ts';
+import { parseCheckUrlRequest } from './schemas/check_url_request.ts';
 import { handleAnalyze } from './routes/analyze.ts';
+import { handleCheckUrl } from './routes/check_url.ts';
 import type { AnalyzeProvider } from './providers/types.ts';
 
 export type AppRequest = IRequest & { app: RequestContext };
@@ -97,6 +99,42 @@ export function createWorker(deps: WorkerDeps): WorkerApp {
     // 5. analyze (T043).
     async (request: AppRequest, env: Env, exec: ExecutionContext) =>
       handleAnalyze(request.app, request, env, exec, deps.createProvider(env)),
+  );
+
+  // FR-24: the AI-free structural link check. The chain is deliberately
+  // SHORTER than /v1/analyze's, and the two missing stages are the point:
+  //
+  //   - NO `requireProviderConfigured`. This route must serve a deployment
+  //     that has no ANTHROPIC_API_KEY at all — that is the whole reason it
+  //     exists. Adding that stage here would reintroduce the single point of
+  //     failure FR-24 was created to remove.
+  //   - NO AI cost reservation. `enforceUrlCheckLimits` charges the two
+  //     `urlcheck:`-prefixed sliding windows and nothing else, so a link check
+  //     can neither spend the AI budget nor drain a user's analysis allowance
+  //     (NFR-15 as amended). Those two windows are what bound its real
+  //     infrastructure cost.
+  //
+  // Validation stays BEFORE the limiters, as on /v1/analyze, so a malformed
+  // request is rejected without consuming quota and the real requestId reaches
+  // the log line and the error envelope.
+  router.post<AppRequest, Args>(
+    '/v1/check-url',
+    (request: AppRequest) => {
+      request.app.installToken = requireInstallToken(request);
+    },
+    async (request: AppRequest) => {
+      const body = await parseCheckUrlRequest(request);
+      request.app.checkUrlBody = body;
+      request.app.requestId = body.requestId;
+    },
+    async (request: AppRequest, env: Env) => {
+      await enforceUrlCheckLimits(
+        env,
+        request.app.installToken,
+        request.app.clientIp,
+      );
+    },
+    (request: AppRequest) => handleCheckUrl(request.app),
   );
 
   router.all<AppRequest, Args>('*', () => {

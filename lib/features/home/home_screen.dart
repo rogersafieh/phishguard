@@ -33,10 +33,36 @@ class HomeScreen extends ConsumerWidget {
             children: <Widget>[
               Text(l10n.homeIntro, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
+
+              // FR-01 as amended by PRD Amendment 002: two distinct check
+              // actions, each labelled with what it does and does not
+              // examine, so a user does not expect content assessment from
+              // the structural link check.
               AppPrimaryButton(
                 label: l10n.homeStartAction,
                 icon: Icons.shield_outlined,
                 onPressed: () => startNewCheck(ref, context),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.homeCheckMessageHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              AppSecondaryButton(
+                label: l10n.homeCheckLinkAction,
+                icon: Icons.link_outlined,
+                onPressed: () => startLinkCheck(context),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.homeCheckLinkHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 24),
               AppSection(
