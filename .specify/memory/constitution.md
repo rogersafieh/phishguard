@@ -1,6 +1,69 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.3.0 → v2.3.1 (PATCH)
+Date: 2026-11-25
+Status: clarification instructed by the project owner on 2026-11-25 (round 9).
+
+Change: threat-intelligence clause 5 (Vocabulary) now states what applies when
+a source publishes no category (CERT Polska's warning list publishes none): the
+category is null and is never invented, inferred or defaulted, and any wording
+the project adds travels as a separate, source-identifying display description.
+Where a category is published it is still preserved verbatim. No obligation is
+added or removed, so this is PATCH.
+Rationale: real-feed evaluation (specs/005-threat-intelligence/local-staging.md
+§7) showed the clause was silent on the null case.
+Artefacts updated: spec FR text, contract, plan (already nullable, round 8).
+-->
+
+<!--
+Sync Impact Report — v2.2.0 → v2.3.0 (MINOR)
+Date: 2026-11-24
+Status: the DECISION to amend to v2.3.0 (MINOR) was approved by the project
+owner on 2026-11-24. The TEXT was approved at G1 on 2026-11-25, with the
+owner's two corrections to clause 2a applied: "only the hostname" refers to
+user-submitted content, not request metadata or network-level processing;
+and a documented client/server vector difference must fail closed, without
+relaxing server validation (specs/005-threat-intelligence/tasks.md, round 7).
+
+Motivation: PRD Amendment 003 (docs/PRD_AMENDMENT_003_threat_intelligence.md)
+adds FR-25, a separately consented check of a link against threat-intelligence
+lists synchronised to the project's own server. It is the first capability to
+be specified under the v2.2.0 clause that defers — rather than forbids —
+network-based URL verification, and the owner resolved (2026-11-24) that
+server-side feed synchronisation falls under that clause's five preconditions.
+
+Principles changed:
+ - VIII (MVP Scope Discipline) — FR-25 is a `Should`. It MAY be developed but
+   MUST NOT be shipped or exposed in any surface, including as an inactive
+   button, until its production-enablement gate (G9) is recorded. It is not an
+   MVP release gate. The existing post-MVP exclusion list is unchanged.
+
+Constraints changed:
+ - API surface gains POST /v1/intel/check-url (FR-25).
+ - A new "Threat-intelligence sources (FR-25)" constraint makes the five
+   preconditions apply PER NAMED SOURCE, and fixes the integrity, isolation,
+   vocabulary, granularity, source-state and user-data rules for this path.
+   Owner decisions of 2026-11-24 added to it: hostname-only transmission with
+   server re-validation and shared vectors (D10); distinct malformed,
+   unsupported, no-match and match outcomes; quarantine of high-impact
+   listings with human review and no whitelisting (G2, approved in
+   principle); and the bar on provisional registry records as ownership
+   evidence.
+ - Rate limiting gains FR-25's own bucket.
+ - Logging gains a narrow allowance for feed-synchronisation operational
+   records, which contain no user data, and extends the user-data prohibition
+   explicitly to analytics, caches and database records.
+
+Unchanged and asserted: the FR-24 offline structural path, its absolute
+no-network restriction, its endpoint and its consent. No principle is removed,
+inverted or weakened, so this is MINOR.
+
+Added artefacts: docs/PRD_AMENDMENT_003_threat_intelligence.md,
+specs/005-threat-intelligence/*.
+-->
+
+<!--
 Sync Impact Report — v2.1.0 → v2.2.0 (MINOR)
 Date: 2026-11-24
 Motivation: PRD Amendment 002 (docs/PRD_AMENDMENT_002_ai_free_url_check.md) adds
@@ -213,6 +276,12 @@ NFR-15. The AI consultation chat (S05, FR-19), QR camera scanning (FR-18), histo
 free-text search (FR-20), statistics (FR-21), and fraud-alert feed (FR-22) are
 post-MVP ("Should" / "Could" in PRD §7) and MUST NOT be implemented, shipped, or exposed
 as inactive buttons in the MVP. iOS and Web are out of scope for the MVP (PRD §12).
+FR-25 (threat-intelligence link check, per PRD Amendment 003) is a `Should`: it MAY
+be developed, evaluated and tested, but MUST NOT be shipped or exposed in any user
+surface — including as an inactive button or a "coming soon" label — until its
+production-enablement gate (G9 in specs/005-threat-intelligence/tasks.md) is
+recorded by the project owner. It is not an MVP release gate, and its absence MUST
+NOT block an MVP release.
 Any request to add work outside this envelope requires an amendment to this constitution
 and a PRD revision before Spec Kit specs for it may be created.
 **Rationale:** The single-developer timeline (PRD §14, §15) only permits the Must slice
@@ -241,7 +310,8 @@ fixed deadline.
   server. Direct calls from the client to any third-party OCR/LLM/analytics/fraud-feed
   endpoint are forbidden.
 - **API surface (per PRD §11, as amended).** `POST /v1/ocr`, `POST /v1/analyze`,
-  `POST /v1/check-url` (FR-24, Amendment 002), plus
+  `POST /v1/check-url` (FR-24, Amendment 002), `POST /v1/intel/check-url` (FR-25,
+  Amendment 003), plus
   `POST /v1/chat` (post-MVP). Each request carries a `requestId` for idempotency and
   cancellation. Server-side request timeout 30 s; no silent client retries.
 - **The FR-24 offline structural analysis path MUST make no network access to a
@@ -270,6 +340,86 @@ fixed deadline.
   **This clause authorises no network-based functionality now.** Until all five
   are satisfied for a named capability, the preceding restriction governs every
   URL path in the product.
+- **Threat-intelligence sources (FR-25).** The first capability specified under
+  the preceding clause. Server-side feed synchronisation IS network-based
+  verification for this purpose, so:
+  1. **Per named source.** The five preconditions apply to EACH source
+     separately. A source MAY be downloaded — even for evaluation only — or
+     synchronised only after its own licence entry, security and privacy
+     coverage, and a recorded owner approval for that use. Approving one source
+     approves no other.
+  2. **No user data in synchronisation.** A sync job MUST transmit nothing
+     derived from any user. The checked hostname MUST NOT be sent to a feed
+     operator or any other outside party, including through a passive lookup
+     (RDAP, DNS, certificate transparency).
+  2a. **Hostname-only transmission.** The client MUST extract and normalise the
+     complete hostname on the device — every subdomain preserved, IDNA applied,
+     never reduced to the registrable domain — and MUST transmit only that
+     hostname. The path, query, fragment, userinfo, port, any other part of the
+     link, and the message MUST NOT be transmitted on this path. "Only the
+     hostname" governs what is taken from the content the user submits. It
+     does not describe the request metadata every call carries (the install
+     token, the client version and a request identifier) or network-level
+     processing (the device's IP address, and transport and TLS handling by
+     the infrastructure provider). That metadata MUST be limited to what the
+     request needs and MUST carry nothing else derived from the submitted
+     content; network-level processing is governed by the privacy review,
+     not by this clause. The consent
+     MUST show the exact hostname to be sent. The server MUST re-validate the
+     hostname and reject any value not in canonical form. Client and server
+     MUST pass the same shared test vectors; a case where they differ MUST be
+     recorded explicitly in those vectors and MUST fail closed (an explicit
+     rejection, never a no-match), and the server's validation MUST NOT be
+     relaxed to remove a difference. No document may claim that a
+     hostname cannot contain personal or sensitive information. Any capability
+     that would transmit more than the hostname, including exact-URL
+     intelligence, requires its own assessment under the five preconditions.
+  3. **Isolation and integrity.** Each source MUST live in its own store. A new
+     generation MUST become visible only through a single atomic activation
+     after validation; a failed, interrupted or concurrent synchronisation MUST
+     NEVER alter the active generation or expose staged data. Generation
+     identifiers MUST NEVER be reused.
+  4. **Licence register.** A source MUST NOT be enabled without an entry naming
+     its terms URL, the governing quotation, the verification date, the
+     owner's approval and a review-due date. A source whose review is overdue
+     MUST be treated as unavailable.
+  5. **Vocabulary.** A finding MUST be recorded as a source-attributed
+     `threat_intelligence_match`. Where the source publishes a category, it MUST
+     be preserved verbatim; where it publishes none, the category MUST be null,
+     and a category MUST NEVER be invented, inferred or defaulted. Any wording
+     the project adds to describe a listing MUST be carried in a separate
+     display description that identifies the source and is never presented as
+     the source's own category. It MUST NOT be labelled verified, confirmed, malicious or safe,
+     and MUST NOT be combined with FR-24 indicators into a score or level.
+  6. **Granularity.** A listing MUST match only within the scope its source
+     defines. A listed subdomain MUST NEVER be promoted into an accusation
+     against its parent domain or a sibling, and a public suffix MUST NEVER be
+     accepted as an indicator.
+  7. **Source states and outcomes.** Unavailable, stale, incomplete, pending
+     review and checked MUST be reported as distinct conditions; any of stale,
+     incomplete and pending review MAY co-occur and MUST then all be shown.
+     Malformed input, an unsupported hostname, no match and a match MUST be
+     distinct results, and an unsupported hostname MUST NEVER be rendered as
+     no match. Absence from every source MUST NEVER be rendered as safe
+     (Principle IV).
+  8. **Hash-prefix disclosure**, if any future capability uses it, MUST NOT be
+     described as anonymous or irreversible: candidate enumeration and
+     correlation remain possible.
+  9. **Quarantine without whitelisting.** A new listing that falls within a
+     documented high-impact set of official domains MAY be withheld from
+     matching pending human review, under documented matching rules. While it
+     is withheld, a lookup it would affect MUST report that information is
+     pending review, and MUST NEVER report no match. Release and rejection
+     MUST be recorded human decisions; a rejection MUST record its reason.
+     No domain MAY be exempted from listings because it is official, and
+     evidence that a legitimate site has been compromised MUST NOT be
+     suppressed.
+  10. **Ownership evidence.** Records the project has not verified — including
+     every provisional brand-registry entry — MUST NOT be used or presented as
+     evidence of who owns a domain, and MUST NOT populate the high-impact set.
+  This constraint changes nothing on the FR-24 path. FR-25 is a separate
+  endpoint, a separate consent and separate code; it MAY call the `src/url/`
+  engine's pure functions, and the engine MUST NOT call it.
 - **`/v1/check-url` MUST operate with no AI provider configured.** It MUST NOT
   require `ANTHROPIC_API_KEY`, MUST NOT call a provider, and MUST NOT reserve or
   settle AI-provider cost budget. A deployment missing every AI secret MUST still
@@ -291,10 +441,19 @@ fixed deadline.
   AI-provider cost (NFR-15 as amended). It DOES consume hosting request quota, CPU
   time and Durable Object operations, so it MUST still be bounded: an endpoint with
   no AI cost is not an endpoint with no cost, and it remains an abuse surface. The
+  FR-25 threat-intelligence check is metered in its own separate bucket, which MUST
+  NOT consume either the analysis or the FR-24 allowance and MUST likewise be
+  bounded. The
   install token is
   non-identifying and is not used for cross-device tracking.
-- **Logging.** Logs MUST contain only `requestId`, duration, and error code — never
-  content, full URLs, or secrets (NFR-07).
+- **Logging.** Request logs MUST contain only `requestId`, duration, and error code —
+  never content, full URLs, or secrets (NFR-07). Feed-synchronisation jobs MAY
+  additionally record operational facts about the SOURCE — source id, generation id,
+  content hash, entry and change counts, durations and error codes — and nothing
+  derived from any user. User URLs, user-submitted hostnames, private tokens and
+  message contents MUST NOT
+  appear in any log, analytics event, persistent lookup cache or database record;
+  a lookup path MUST be read-only with respect to persistent storage.
 - **Third-party packages.** Added only when they map to a concrete FR/NFR, pinned to
   an explicit version, reviewed for licence compatibility, and preferred over custom
   code only when they reduce surface area.
@@ -371,4 +530,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.2.0 | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-24
+**Version**: 2.3.1 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 clarification instructed 2026-11-25) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-25

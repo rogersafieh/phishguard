@@ -89,3 +89,11 @@ android/key.properties
 .specify/integrations/packages/
 .specify/integrations/packages.json
 .specify/extensions/*/local-config.yml
+
+# Feature 005 local evaluation (owner instruction 2026-11-25): live threat
+# indicators and evaluation databases are never committed. The tools write
+# outside the repository; these patterns are a second line of defence.
+**/phishguard-eval/
+**/*.eval.sqlite
+**/*.eval.sqlite-*
+**/cert-pl-warning-list/

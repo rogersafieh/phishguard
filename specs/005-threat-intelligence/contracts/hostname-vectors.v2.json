@@ -1,0 +1,1873 @@
+{
+  "$comment": [
+    "Feature 005 shared hostname vectors. CONTRACT, not test code.",
+    "Expected values were COMPUTED from the server reference — the WHATWG URL",
+    "parser (ada, as bundled in Node; nontransitional UTS-46) and the server's",
+    "vendored Public Suffix List, including its private section — not written by hand.",
+    "BOTH the Flutter client (ada via FFI) and the server (Node and workerd) MUST pass",
+    "every vector. A changed expectation is a contract change and needs review.",
+    "v2.1 (2026-11-25): the server also requires every value to be its own domain-to-ASCII",
+    "under tr46 (an independent UTS #46 implementation), so a runtime URL that accepts an",
+    "invalid A-label cannot widen what the server accepts (security review S30)."
+  ],
+  "contractVersion": "hostname-vectors-2.1",
+  "referenceRuntime": "node v24.16.0 (WHATWG URL)",
+  "referenceAdaVersion": "3.4.4",
+  "referenceTr46Version": "7.0.0",
+  "publicSuffixListVersion": "2026-11-21_04-33-45_UTC",
+  "rules": {
+    "client": [
+      "Leading and trailing C0 controls and spaces are stripped first, as WHATWG does.",
+      "Only http and https links are considered. A leading `scheme:` counts as a scheme when `//` follows or the scheme has no dot; any scheme other than http/https is unsupported_scheme and nothing is sent.",
+      "A link without a scheme is parsed as https (so `host:port/path` is a host with a port).",
+      "The hostname is the WHATWG-canonical host: lowercase, IDNA A-labels (nontransitional UTS-46), percent-decoded.",
+      "An IPv4 or IPv6 host is ip_literal: decided on the device, nothing sent.",
+      "Userinfo, port, path, query and fragment are discarded and never transmitted.",
+      "Exactly one trailing dot is removed. All subdomains are preserved; the host is never reduced to its registrable domain.",
+      "An empty label, a label over 63 characters, a host over 253 characters, or anything the WHATWG parser rejects is malformed; nothing is sent.",
+      "If the device cannot run the reference parser, the link is not_processable; nothing is sent."
+    ],
+    "server": [
+      "The hostname field must be a string of 1-255 characters equal to its own WHATWG canonical form, with no trailing dot; otherwise 400 bad_request.",
+      "Any scheme, path, query, fragment, userinfo, port, percent-escape or whitespace is bad_request.",
+      "An IPv4 or IPv6 literal is unsupported: ip_literal (defence in depth; a correct client never sends one).",
+      "The value must equal its own domain-to-ASCII under tr46 with the URL Standard options (CheckHyphens=false, CheckBidi=true, CheckJoiners=true, UseSTD3ASCIIRules=false, nontransitional, VerifyDnsLength=false); otherwise bad_request. Any xn-- label that does not decode to a valid, non-ASCII, NFC label fails here.",
+      "An empty label, a label over 63 characters or a host over 253 characters is bad_request.",
+      "A label outside letters-digits-hyphen form is unsupported: non_ldh_label.",
+      "A host whose suffix is not listed in the PSL is unsupported: no_listed_public_suffix.",
+      "A host that is itself a public suffix (ICANN or private section) is unsupported: is_public_suffix.",
+      "Otherwise accepted, with its registrable domain.",
+      "unsupported and bad_request are never reported as a no-match."
+    ]
+  },
+  "clientVectors": [
+    {
+      "id": "ascii-path-query-fragment",
+      "input": "https://www.example.co.il/path?q=1#frag",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "www.example.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "www.example.co.il",
+        "registrableDomain": "example.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "uppercase",
+      "input": "HTTPS://WWW.Example.CO.IL/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "www.example.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "www.example.co.il",
+        "registrableDomain": "example.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "http-scheme",
+      "input": "http://Example.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "no-scheme",
+      "input": "example.co.il",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.co.il",
+        "registrableDomain": "example.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "no-scheme-with-path",
+      "input": "example.co.il/login?token=abc",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.co.il",
+        "registrableDomain": "example.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "no-scheme-with-port",
+      "input": "bank.co.il:443/login",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "bank.co.il",
+        "registrableDomain": "bank.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "userinfo-and-port-dropped",
+      "input": "https://user:pass@login.example.com:8443/x",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "login.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "login.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "default-port-dropped",
+      "input": "https://example.com:443/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "subdomains-preserved",
+      "input": "https://a.b.c.example.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "a.b.c.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "a.b.c.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "trailing-dot",
+      "input": "https://example.com./",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "double-trailing-dot",
+      "input": "https://example.com../",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "leading-dot",
+      "input": "https://.example.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "empty-label",
+      "input": "https://a..example.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "extra-slashes",
+      "input": "https:///nohost.example.com",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "nohost.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "nohost.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "surrounding-whitespace",
+      "input": "  https://example.com/  ",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "brand-as-userinfo",
+      "input": "https://bankleumi.co.il@attacker.example.com/login",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "attacker.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "attacker.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "multiple-at",
+      "input": "https://a@b@attacker.example.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "attacker.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "attacker.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "backslash-before-at",
+      "input": "https://attacker.example.com\\@bank.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "attacker.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "attacker.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "embedded-brand-subdomain",
+      "input": "https://bankleumi.co.il.evil.ru/login",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bankleumi.co.il.evil.ru"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "bankleumi.co.il.evil.ru",
+        "registrableDomain": "evil.ru",
+        "publicSuffix": "ru"
+      }
+    },
+    {
+      "id": "tab-inside-host",
+      "input": "https://ex\tample.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "newline-inside-host",
+      "input": "https://ex\nample.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "percent-encoded-host",
+      "input": "https://ex%61mple.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "percent-encoded-dot",
+      "input": "https://example%2Ecom/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "percent-encoded-slash",
+      "input": "https://bank.co.il%2F.evil.example/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "percent-encoded-nul",
+      "input": "https://exa%00mple.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "c0-control-in-host",
+      "input": "https://exa\u0001mple.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "cyrillic-homograph",
+      "input": "https://аррӏе.com/login",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--80ak6aa92e.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--80ak6aa92e.com",
+        "registrableDomain": "xn--80ak6aa92e.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "mixed-script-homograph",
+      "input": "https://pаypal.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--pypal-4ve.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--pypal-4ve.com",
+        "registrableDomain": "xn--pypal-4ve.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "hebrew-idn-co-il",
+      "input": "https://בדיקה.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--5dbedt4e.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--5dbedt4e.co.il",
+        "registrableDomain": "xn--5dbedt4e.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "hebrew-israel-tld",
+      "input": "https://דוגמה.ישראל/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--6dbbec0c.xn--4dbrk0ce"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--6dbbec0c.xn--4dbrk0ce",
+        "registrableDomain": "xn--6dbbec0c.xn--4dbrk0ce",
+        "publicSuffix": "xn--4dbrk0ce"
+      }
+    },
+    {
+      "id": "fullwidth-maps-to-ascii",
+      "input": "https://ｗｗｗ.ｅｘａｍｐｌｅ.ｃｏｍ/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "www.example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "www.example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "fullwidth-gov-il",
+      "input": "https://ＧＯＶ.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "gov.il"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "is_public_suffix"
+      }
+    },
+    {
+      "id": "ideographic-full-stop",
+      "input": "https://example。com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "fullwidth-full-stop",
+      "input": "https://example．com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "soft-hyphen-vanishes",
+      "input": "https://ba­nk.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "bank.co.il",
+        "registrableDomain": "bank.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "zero-width-joiner",
+      "input": "https://ba‍nk.co.il/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "zero-width-space",
+      "input": "https://ba​nk.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "bank.co.il",
+        "registrableDomain": "bank.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "german-umlaut",
+      "input": "https://Bücher.de/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--bcher-kva.de"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--bcher-kva.de",
+        "registrableDomain": "xn--bcher-kva.de",
+        "publicSuffix": "de"
+      }
+    },
+    {
+      "id": "sharp-s-nontransitional",
+      "input": "https://ß.de/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--zca.de"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--zca.de",
+        "registrableDomain": "xn--zca.de",
+        "publicSuffix": "de"
+      }
+    },
+    {
+      "id": "emoji",
+      "input": "https://☃.net/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--n3h.net"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--n3h.net",
+        "registrableDomain": "xn--n3h.net",
+        "publicSuffix": "net"
+      }
+    },
+    {
+      "id": "already-punycode",
+      "input": "https://xn--80ak6aa92e.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--80ak6aa92e.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--80ak6aa92e.com",
+        "registrableDomain": "xn--80ak6aa92e.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "uppercase-punycode",
+      "input": "https://XN--80AK6AA92E.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--80ak6aa92e.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--80ak6aa92e.com",
+        "registrableDomain": "xn--80ak6aa92e.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "invalid-punycode",
+      "input": "https://xn--zz.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "bidi-mixed-label",
+      "input": "https://אבc.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "bidi-override",
+      "input": "https://bank‮moc.li‬/x",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "empty-a-label",
+      "input": "https://xn--.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "a-label-decodes-to-ascii",
+      "input": "https://xn--abc-.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "a-label-overflow",
+      "input": "https://xn--99999999.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "a-label-with-unicode",
+      "input": "https://xn--ü.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "a-label-uppercase-digits",
+      "input": "https://xn--BCHER-KVA.de/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--bcher-kva.de"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--bcher-kva.de",
+        "registrableDomain": "xn--bcher-kva.de",
+        "publicSuffix": "de"
+      }
+    },
+    {
+      "id": "invalid-punycode-uppercase-prefix",
+      "input": "https://XN--ZZ.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "hyphens-in-positions-3-4",
+      "input": "https://ab--cd.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "ab--cd.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "ab--cd.com",
+        "registrableDomain": "ab--cd.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "single-hyphen-xn-prefix",
+      "input": "https://xn-abc.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn-abc.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn-abc.com",
+        "registrableDomain": "xn-abc.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "nfd-input-normalised",
+      "input": "https://über.de/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--ber-goa.de"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--ber-goa.de",
+        "registrableDomain": "xn--ber-goa.de",
+        "publicSuffix": "de"
+      }
+    },
+    {
+      "id": "combining-mark-first",
+      "input": "https://́a.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "zwnj-without-context",
+      "input": "https://a‌b.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "zwnj-after-virama",
+      "input": "https://क्‌ष.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--11b2ezcs70k.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--11b2ezcs70k.com",
+        "registrableDomain": "xn--11b2ezcs70k.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "variation-selector-ignored",
+      "input": "https://a️.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "a.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "a.com",
+        "registrableDomain": "a.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "unassigned-code-point",
+      "input": "https://͸.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "private-use-code-point",
+      "input": "https://.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "disallowed-symbol",
+      "input": "https://a⒈.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "greek-final-sigma",
+      "input": "https://ς.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--3xa.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--3xa.com",
+        "registrableDomain": "xn--3xa.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "capital-sharp-s",
+      "input": "https://ẞ.de/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--zca.de"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--zca.de",
+        "registrableDomain": "xn--zca.de",
+        "publicSuffix": "de"
+      }
+    },
+    {
+      "id": "turkish-dotless-i",
+      "input": "https://ı.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--cfa.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--cfa.com",
+        "registrableDomain": "xn--cfa.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "hebrew-label-ending-digits",
+      "input": "https://אב123.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--123-ppef.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--123-ppef.co.il",
+        "registrableDomain": "xn--123-ppef.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "hebrew-label-starting-digit",
+      "input": "https://1א.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--1-0hc.co.il"
+      },
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "arabic-and-extended-digits-mixed",
+      "input": "https://ا١۱.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "hebrew-with-niqqud",
+      "input": "https://שָׁלוֹם.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "xn--gdbcx4f8ai2f.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--gdbcx4f8ai2f.co.il",
+        "registrableDomain": "xn--gdbcx4f8ai2f.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "halfwidth-ideographic-stop",
+      "input": "https://bank｡co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "bank.co.il",
+        "registrableDomain": "bank.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "fullwidth-solidus",
+      "input": "https://bank.co.il／evil.example/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "fullwidth-commercial-at",
+      "input": "https://bank.co.il＠evil.example/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "fullwidth-colon",
+      "input": "https://bank.co.il：443/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "fraction-slash",
+      "input": "https://bank.co.il⁄evil.example/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.xn--ilevil-qq0c.example"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "no_listed_public_suffix"
+      }
+    },
+    {
+      "id": "division-slash",
+      "input": "https://bank.co.il∕evil.example/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.xn--ilevil-qe3c.example"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "no_listed_public_suffix"
+      }
+    },
+    {
+      "id": "one-dot-leader",
+      "input": "https://bank․co.il/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "trailing-ideographic-stop",
+      "input": "https://example.com。/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "example.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "example.com",
+        "registrableDomain": "example.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "bidi-isolate-in-host",
+      "input": "https://bank⁦.co.il/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "word-joiner-in-host",
+      "input": "https://ba⁠nk.co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "bank.co.il"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "bank.co.il",
+        "registrableDomain": "bank.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "ipv4",
+      "input": "https://192.0.2.10/login",
+      "client": {
+        "outcome": "ip_literal"
+      }
+    },
+    {
+      "id": "obfuscated-ipv4-hex",
+      "input": "https://0x7f.1/",
+      "client": {
+        "outcome": "ip_literal"
+      }
+    },
+    {
+      "id": "decimal-ipv4",
+      "input": "https://3232235777/",
+      "client": {
+        "outcome": "ip_literal"
+      }
+    },
+    {
+      "id": "five-part-ipv4",
+      "input": "https://1.2.3.4.5/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "ipv6",
+      "input": "https://[2001:db8::1]/",
+      "client": {
+        "outcome": "ip_literal"
+      }
+    },
+    {
+      "id": "ipv6-malformed",
+      "input": "https://[2001:db8::zz]/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "single-label",
+      "input": "https://localhost/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "localhost"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "no_listed_public_suffix"
+      }
+    },
+    {
+      "id": "unlisted-tld",
+      "input": "https://intranet.corp/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "intranet.corp"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "no_listed_public_suffix"
+      }
+    },
+    {
+      "id": "public-suffix-itself",
+      "input": "https://co.il/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "co.il"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "is_public_suffix"
+      }
+    },
+    {
+      "id": "private-suffix-itself",
+      "input": "https://github.io/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "github.io"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "is_public_suffix"
+      }
+    },
+    {
+      "id": "private-suffix-tenant",
+      "input": "https://x.github.io/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "x.github.io"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "x.github.io",
+        "registrableDomain": "x.github.io",
+        "publicSuffix": "github.io"
+      }
+    },
+    {
+      "id": "underscore-label",
+      "input": "https://a_b.example.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "a_b.example.com"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "non_ldh_label"
+      }
+    },
+    {
+      "id": "leading-hyphen-label",
+      "input": "https://-x.example.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "-x.example.com"
+      },
+      "server": {
+        "outcome": "unsupported",
+        "reason": "non_ldh_label"
+      }
+    },
+    {
+      "id": "space-in-host",
+      "input": "https://exa mple.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "javascript-scheme",
+      "input": "javascript:alert(1)",
+      "client": {
+        "outcome": "unsupported_scheme"
+      }
+    },
+    {
+      "id": "data-scheme",
+      "input": "data:text/html,<b>x</b>",
+      "client": {
+        "outcome": "unsupported_scheme"
+      }
+    },
+    {
+      "id": "mailto-scheme",
+      "input": "mailto:someone@example.com",
+      "client": {
+        "outcome": "unsupported_scheme"
+      }
+    },
+    {
+      "id": "ftp-scheme",
+      "input": "ftp://files.example.com/",
+      "client": {
+        "outcome": "unsupported_scheme"
+      }
+    },
+    {
+      "id": "scheme-without-dot-and-port",
+      "input": "localhost:8080",
+      "client": {
+        "outcome": "unsupported_scheme"
+      }
+    },
+    {
+      "id": "label-exactly-63",
+      "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "registrableDomain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "label-too-long",
+      "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "host-exactly-253",
+      "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/",
+      "client": {
+        "outcome": "hostname",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+      },
+      "server": {
+        "outcome": "accepted",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "registrableDomain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "host-254",
+      "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    },
+    {
+      "id": "host-too-long",
+      "input": "https://abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.example.com/",
+      "client": {
+        "outcome": "malformed"
+      }
+    }
+  ],
+  "serverOnlyVectors": [
+    {
+      "id": "uppercase",
+      "hostname": "WWW.EXAMPLE.COM",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "trailing-dot",
+      "hostname": "example.com.",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "leading-whitespace",
+      "hostname": " example.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "trailing-slash",
+      "hostname": "example.com/",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "tab-inside",
+      "hostname": "exa\tmple.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "unicode-not-a-label",
+      "hostname": "аррӏе.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "fullwidth",
+      "hostname": "ｅｘａｍｐｌｅ.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "ideographic-dot",
+      "hostname": "example。com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "soft-hyphen",
+      "hostname": "ba­nk.co.il",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "uppercase-punycode",
+      "hostname": "XN--80AK6AA92E.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "invalid-punycode",
+      "hostname": "xn--zz.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "has-scheme",
+      "hostname": "https://example.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "has-path",
+      "hostname": "example.com/path",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "has-query",
+      "hostname": "example.com?x=1",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "has-fragment",
+      "hostname": "example.com#x",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "has-userinfo",
+      "hostname": "user@example.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "has-port",
+      "hostname": "example.com:443",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "percent-encoded",
+      "hostname": "ex%61mple.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "control-character",
+      "hostname": "exa\u0001mple.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "empty",
+      "hostname": "",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "empty-label",
+      "hostname": "a..example.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "label-too-long",
+      "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "host-exactly-253",
+      "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "registrableDomain": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "host-254",
+      "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "host-too-long",
+      "hostname": "abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.abcdefghij.example.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "over-field-limit",
+      "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "whitespace",
+      "hostname": "exa mple.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "accepted-canonical",
+      "hostname": "www.example.co.il",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "www.example.co.il",
+        "registrableDomain": "example.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "accepted-punycode",
+      "hostname": "xn--80ak6aa92e.com",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--80ak6aa92e.com",
+        "registrableDomain": "xn--80ak6aa92e.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "accepted-hebrew-co-il",
+      "hostname": "xn--5dbedt4e.co.il",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--5dbedt4e.co.il",
+        "registrableDomain": "xn--5dbedt4e.co.il",
+        "publicSuffix": "co.il"
+      }
+    },
+    {
+      "id": "accepted-private-tenant",
+      "hostname": "x.github.io",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "x.github.io",
+        "registrableDomain": "x.github.io",
+        "publicSuffix": "github.io"
+      }
+    },
+    {
+      "id": "ipv4-literal",
+      "hostname": "192.0.2.10",
+      "server": {
+        "outcome": "unsupported",
+        "reason": "ip_literal"
+      }
+    },
+    {
+      "id": "ipv4-non-canonical",
+      "hostname": "3232235777",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "ipv6-literal",
+      "hostname": "[2001:db8::1]",
+      "server": {
+        "outcome": "unsupported",
+        "reason": "ip_literal"
+      }
+    },
+    {
+      "id": "ipv6-non-canonical",
+      "hostname": "[2001:0db8::1]",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "non-ldh",
+      "hostname": "a_b.example.com",
+      "server": {
+        "outcome": "unsupported",
+        "reason": "non_ldh_label"
+      }
+    },
+    {
+      "id": "no-listed-suffix",
+      "hostname": "localhost",
+      "server": {
+        "outcome": "unsupported",
+        "reason": "no_listed_public_suffix"
+      }
+    },
+    {
+      "id": "is-public-suffix",
+      "hostname": "co.il",
+      "server": {
+        "outcome": "unsupported",
+        "reason": "is_public_suffix"
+      }
+    },
+    {
+      "id": "is-private-public-suffix",
+      "hostname": "github.io",
+      "server": {
+        "outcome": "unsupported",
+        "reason": "is_public_suffix"
+      }
+    },
+    {
+      "id": "xn-empty",
+      "hostname": "xn--.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-decodes-to-ascii",
+      "hostname": "xn--abc-.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-overflow",
+      "hostname": "xn--99999999.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-unicode-in-label",
+      "hostname": "xn--ü.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-mixed-case-body",
+      "hostname": "xn--BCHER-kva.de",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-uppercase-prefix",
+      "hostname": "XN--zz.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-invalid-in-subdomain",
+      "hostname": "xn--zz.example.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-invalid-in-tld",
+      "hostname": "example.xn--zz",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-hyphens-3-4-valid",
+      "hostname": "ab--cd.com",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "ab--cd.com",
+        "registrableDomain": "ab--cd.com",
+        "publicSuffix": "com"
+      }
+    },
+    {
+      "id": "xn-valid-emoji",
+      "hostname": "xn--ls8h.la",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--ls8h.la",
+        "registrableDomain": "xn--ls8h.la",
+        "publicSuffix": "la"
+      }
+    },
+    {
+      "id": "xn-valid-hebrew-tld",
+      "hostname": "xn--4dbrk0ce.xn--4dbrk0ce",
+      "server": {
+        "outcome": "accepted",
+        "hostname": "xn--4dbrk0ce.xn--4dbrk0ce",
+        "registrableDomain": "xn--4dbrk0ce.xn--4dbrk0ce",
+        "publicSuffix": "xn--4dbrk0ce"
+      }
+    },
+    {
+      "id": "xn-encodes-disallowed",
+      "hostname": "xn--a-ecp.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-uppercase",
+      "hostname": "xn--ber-ska.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-nfd",
+      "hostname": "xn--uber-vwc.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-combining-first",
+      "hostname": "xn--a-wbb.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-zwnj-no-context",
+      "hostname": "xn--ab-j1t.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-bidi-violation",
+      "hostname": "xn--1-0hc.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-private-use",
+      "hostname": "xn--0y0c.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-unassigned",
+      "hostname": "xn--x-pib.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-full-stop-variant",
+      "hostname": "xn--ab-yu3n.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-soft-hyphen",
+      "hostname": "xn--bank-rga.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-bidi-override",
+      "hostname": "xn--bank-yd7a.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-ltr-label-with-hebrew",
+      "hostname": "xn--a-0hc.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "xn-encodes-rtl-label-starting-hyphen",
+      "hostname": "xn----0hc.com",
+      "server": {
+        "outcome": "bad_request"
+      }
+    }
+  ],
+  "idnaReferenceVectors": [
+    {
+      "id": "hebrew",
+      "domain": "בדיקה.co.il",
+      "ada": "xn--5dbedt4e.co.il",
+      "tr46": "xn--5dbedt4e.co.il",
+      "agree": true
+    },
+    {
+      "id": "hebrew-tld",
+      "domain": "דוגמה.ישראל",
+      "ada": "xn--6dbbec0c.xn--4dbrk0ce",
+      "tr46": "xn--6dbbec0c.xn--4dbrk0ce",
+      "agree": true
+    },
+    {
+      "id": "hebrew-niqqud",
+      "domain": "שָׁלוֹם.co.il",
+      "ada": "xn--gdbcx4f8ai2f.co.il",
+      "tr46": "xn--gdbcx4f8ai2f.co.il",
+      "agree": true
+    },
+    {
+      "id": "arabic",
+      "domain": "مثال.com",
+      "ada": "xn--mgbh0fb.com",
+      "tr46": "xn--mgbh0fb.com",
+      "agree": true
+    },
+    {
+      "id": "persian-zwnj",
+      "domain": "نامه‌ای.com",
+      "ada": "xn--mgba3gch31f060k.com",
+      "tr46": "xn--mgba3gch31f060k.com",
+      "agree": true
+    },
+    {
+      "id": "devanagari-virama-zwnj",
+      "domain": "क्‌ष.com",
+      "ada": "xn--11b2ezcs70k.com",
+      "tr46": "xn--11b2ezcs70k.com",
+      "agree": true
+    },
+    {
+      "id": "cyrillic",
+      "domain": "аррӏе.com",
+      "ada": "xn--80ak6aa92e.com",
+      "tr46": "xn--80ak6aa92e.com",
+      "agree": true
+    },
+    {
+      "id": "greek-final-sigma",
+      "domain": "ς.com",
+      "ada": "xn--3xa.com",
+      "tr46": "xn--3xa.com",
+      "agree": true
+    },
+    {
+      "id": "sharp-s",
+      "domain": "ß.de",
+      "ada": "xn--zca.de",
+      "tr46": "xn--zca.de",
+      "agree": true
+    },
+    {
+      "id": "capital-sharp-s",
+      "domain": "ẞ.de",
+      "ada": "xn--zca.de",
+      "tr46": "xn--zca.de",
+      "agree": true
+    },
+    {
+      "id": "dotless-i",
+      "domain": "ı.com",
+      "ada": "xn--cfa.com",
+      "tr46": "xn--cfa.com",
+      "agree": true
+    },
+    {
+      "id": "nfd",
+      "domain": "über.de",
+      "ada": "xn--ber-goa.de",
+      "tr46": "xn--ber-goa.de",
+      "agree": true
+    },
+    {
+      "id": "emoji",
+      "domain": "☃.net",
+      "ada": "xn--n3h.net",
+      "tr46": "xn--n3h.net",
+      "agree": true
+    },
+    {
+      "id": "emoji-astral",
+      "domain": "💩.la",
+      "ada": "xn--ls8h.la",
+      "tr46": "xn--ls8h.la",
+      "agree": true
+    },
+    {
+      "id": "cjk",
+      "domain": "例え.jp",
+      "ada": "xn--r8jz45g.jp",
+      "tr46": "xn--r8jz45g.jp",
+      "agree": true
+    },
+    {
+      "id": "thai",
+      "domain": "ไทย.com",
+      "ada": "xn--o3cw4h.com",
+      "tr46": "xn--o3cw4h.com",
+      "agree": true
+    },
+    {
+      "id": "fullwidth",
+      "domain": "ｅｘａｍｐｌｅ.com",
+      "ada": "example.com",
+      "tr46": "example.com",
+      "agree": true
+    },
+    {
+      "id": "variation-selector",
+      "domain": "a️.com",
+      "ada": "a.com",
+      "tr46": "a.com",
+      "agree": true
+    },
+    {
+      "id": "combining-first",
+      "domain": "́a.com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "zwnj-no-context",
+      "domain": "a‌b.com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "bidi-mixed-digits",
+      "domain": "ا١۱.com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "disallowed",
+      "domain": "a⒈.com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "unassigned",
+      "domain": "͸.com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "private-use",
+      "domain": ".com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "invalid-a-label",
+      "domain": "xn--zz.com",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "bidi-rtl-label-starting-digit",
+      "domain": "1א.co.il",
+      "ada": "xn--1-0hc.co.il",
+      "tr46": null,
+      "agree": false,
+      "disagreement": "RFC 5893 rule 1: a label in a Bidi domain must start with L, R or AL",
+      "serverOnAdaOutput": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "bidi-rtl-label-starting-hyphen",
+      "domain": "-א.co.il",
+      "ada": "xn----0hc.co.il",
+      "tr46": null,
+      "agree": false,
+      "disagreement": "RFC 5893 rule 1: a label in a Bidi domain must start with L, R or AL",
+      "serverOnAdaOutput": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "bidi-ltr-label-ending-rtl",
+      "domain": "aא.com",
+      "ada": "xn--a-0hc.com",
+      "tr46": null,
+      "agree": false,
+      "disagreement": "RFC 5893 rule 5: an LTR label may not contain R or AL",
+      "serverOnAdaOutput": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "bidi-ltr-label-starting-digit",
+      "domain": "1a.א.com",
+      "ada": "1a.xn--4db.com",
+      "tr46": null,
+      "agree": false,
+      "disagreement": "RFC 5893 rule 1, applied to every label of a Bidi domain",
+      "serverOnAdaOutput": {
+        "outcome": "bad_request"
+      }
+    },
+    {
+      "id": "bidi-rtl-label-ending-ltr",
+      "domain": "אa.co.il",
+      "ada": null,
+      "tr46": null,
+      "agree": true
+    },
+    {
+      "id": "bidi-ltr-label-with-nsm",
+      "domain": "aָ.com",
+      "ada": "xn--a-ngc.com",
+      "tr46": "xn--a-ngc.com",
+      "agree": true
+    }
+  ]
+}

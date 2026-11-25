@@ -1,0 +1,226 @@
+openapi: 3.1.0
+info:
+  title: PhishGuard — threat-intelligence hostname check (FR-25)
+  version: intel-check-1
+  description: |
+    CONTRACT DRAFT for 005-M0, pending owner review (G1). Not implemented.
+
+    The client sends ONE normalised HOSTNAME — never a URL, path, query,
+    fragment, userinfo, port or message text (owner decision D10, 2026-11-24).
+    Hostname canonicalisation is fixed by contracts/hostname-vectors.v2.json,
+    which both the Flutter client and the server must pass.
+
+    A hostname can itself carry identifying text — a personalised or
+    tracking subdomain, for example. The consent screen says so.
+
+    This endpoint never returns a risk level, a score, or the words
+    verified, malicious or safe. A listing is a third party's claim.
+    It does not change POST /v1/check-url (FR-24).
+paths:
+  /v1/intel/check-url:
+    post:
+      operationId: intelCheckHost
+      parameters:
+        - in: header
+          name: X-Install-Token
+          required: true
+          schema: { type: string, minLength: 32, maxLength: 128 }
+        - in: header
+          name: X-Client-Version
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntelCheckRequest' }
+      responses:
+        '200':
+          description: |
+            The hostname was valid. `outcome` says whether it could be checked.
+            `unsupported` is NOT a no-match and must never be rendered as one.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntelCheckResponse' }
+        '400':
+          description: |
+            Malformed or non-canonical hostname, or a body outside the contract.
+            The message is static and never echoes the submitted value.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: Missing or malformed install token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          description: FR-25's own bucket is exhausted (urlintel:-prefixed instances).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '503':
+          description: |
+            No source is configured, so nothing could be consulted. Added
+            2026-11-25 (security review F1): a `checked` outcome with an empty
+            `sources` list would be a vacuous no-match. The client shows
+            "couldn't check", never "not listed".
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+components:
+  schemas:
+    IntelCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, hostname, clientVersion]
+      properties:
+        requestId:
+          type: string
+          description: UUIDv4, minted fresh with each single-use consent.
+        hostname:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: |
+            WHATWG-canonical host with no trailing dot: lowercase, IDNA
+            A-labels (nontransitional UTS-46). All subdomains preserved.
+            The server rejects any value not equal to its own canonical
+            form, and any value over 253 characters (255 is only the schema
+            bound). A correct client never sends an IP literal (it decides
+            ip_literal on the device); as defence in depth the server answers
+            a canonical IP literal with outcome `unsupported`.
+            Since 2026-11-25 the value must ALSO equal its own domain-to-ASCII
+            under tr46 (UTS #46 with the URL Standard's options), whatever the
+            runtime's URL says (security review S30). Four Bidi cases that
+            ada 3.4.4 accepts are refused here (hostname-vectors.v2.json,
+            idnaReferenceVectors): a 400, which the client shows as "couldn't
+            check this site", never as "not listed".
+        clientVersion:
+          type: string
+          pattern: '^\d+\.\d+\.\d+(\+\d+)?$'
+
+    IntelCheckResponse:
+      type: object
+      additionalProperties: false
+      required: [requestId, policyVersion, checkedAt, hostname, outcome]
+      properties:
+        requestId: { type: string }
+        policyVersion: { const: intel-check-1 }
+        checkedAt: { type: string, format: date-time, description: Server clock. }
+        hostname: { type: string, description: The validated hostname, echoed. }
+        outcome:
+          enum: [checked, unsupported]
+        unsupportedReason:
+          description: Present only when outcome is `unsupported`.
+          enum: [ip_literal, non_ldh_label, no_listed_public_suffix, is_public_suffix]
+        registrableDomain:
+          type: string
+          description: Present only when outcome is `checked`.
+        sources:
+          type: array
+          minItems: 1
+          description: Every enabled source, with its state. Present when outcome is `checked`. Never empty (see 503).
+          items: { $ref: '#/components/schemas/SourceResult' }
+        matches:
+          type: array
+          description: Empty when nothing matched. Present when outcome is `checked`.
+          items: { $ref: '#/components/schemas/ThreatIntelligenceMatch' }
+
+    SourceResult:
+      type: object
+      additionalProperties: false
+      required: [sourceId, displayName, state]
+      properties:
+        sourceId: { type: string }
+        displayName: { type: string }
+        state:
+          description: |
+            checked     = consulted, fresh, complete, nothing pending for this host
+            degraded    = consulted, but `conditions` is non-empty
+            unavailable = not consulted
+          enum: [checked, degraded, unavailable]
+        conditions:
+          type: array
+          description: Any combination may occur together, and all are reported.
+          items: { $ref: '#/components/schemas/Condition' }
+        unavailableReason:
+          description: |
+            query_failed also covers a server keyring that lacks the key
+            version the source's rows are keyed with (security review F5).
+          enum: [not_yet_synchronised, disabled, licence_review_overdue, query_failed, timeout]
+        generation: { type: integer }
+        snapshotFetchedAt: { type: string, format: date-time }
+        sourcePublishedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Only if the source states one.
+
+    Condition:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          enum: [stale, incomplete, pending_review]
+          description: |
+            stale          = the copy is older than the source's staleness threshold
+            incomplete     = the active generation is flagged partial
+            pending_review = an entry that may concern THIS host is quarantined
+                             for human review (high-impact rule). It is uncertainty,
+                             never a no-match, and its details are not disclosed.
+        ageSeconds: { type: integer, description: stale only }
+        thresholdSeconds: { type: integer, description: stale only }
+        reason:
+          description: incomplete only
+          enum: [mass_delisting_unconfirmed, mass_addition_unconfirmed, resource_cap]
+
+    ThreatIntelligenceMatch:
+      type: object
+      additionalProperties: false
+      required: [kind, sourceId, sourceCategory, displayDescription, matchType, listedValue, firstObservedAt, generation]
+      properties:
+        kind: { const: threat_intelligence_match }
+        sourceId: { type: string }
+        sourceCategory:
+          type: [string, 'null']
+          description: |
+            The source's OWN category, verbatim, when the source publishes one;
+            null when it does not (CERT Polska's lists carry no category field,
+            verified 2026-11-25). Never invented, translated or filled from our
+            own wording.
+        displayDescription:
+          type: string
+          description: |
+            PhishGuard's OWN one-line description of the listing, for display. It
+            is ours, not the source's: it is a separate field precisely so it can
+            never be mistaken for sourceCategory, and a client MUST NOT present it
+            as the source's wording or as a verdict. The Hebrew gloss is the
+            client's, from consent-wording.md.
+        matchType:
+          description: Feature 005 is hostname-only, so there is no exact_url type.
+          enum: [exact_host, domain_and_subdomains]
+        listedValue: { type: string, description: The host or domain as the source lists it. }
+        sourceListedAt:
+          type: [string, 'null']
+          format: date-time
+          description: The SOURCE's own listing time, if published. Never substituted.
+        firstObservedAt:
+          type: string
+          format: date-time
+          description: fetchedAt of OUR earliest activated generation containing the entry.
+        generation: { type: integer }
+
+    ErrorEnvelope:
+      description: Same shape as FR-24 (specs/001-text-paste-analysis/contracts/errors.md).
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { enum: [BAD_REQUEST, UNAUTHORIZED, RATE_LIMITED, INTERNAL] }
+            message: { type: string }
+            requestId: { type: string }
+            retryAfterMs: { type: integer }

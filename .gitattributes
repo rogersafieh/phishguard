@@ -1,0 +1,7 @@
+# Files whose exact bytes are pinned by SHA-256 or verbatim-comparison tests.
+# Never convert their line endings on checkout: with core.autocrlf=true a fresh
+# Windows checkout otherwise writes CRLF and the digest tests fail
+# (found 2026-11-25 while verifying the Feature 005 commit structure).
+server/src/url/data/** -text
+third_party/** -text
+specs/005-threat-intelligence/contracts/** -text
