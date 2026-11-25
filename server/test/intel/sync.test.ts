@@ -124,11 +124,12 @@ describe('replay protection (S3)', () => {
 });
 
 describe('mass changes are withheld until confirmed (§4.7, S4)', () => {
-  it('a sudden mass addition applies removals only, flags incomplete, then confirms after K re-fetches', async () => {
+  it('a sudden mass addition applies removals only, flags incomplete, then is confirmed by persistence and the JSON', async () => {
     const h = await Harness.create();
     await h.sync(feed(hosts('base', 10)));
-    const poisoned = feed([...hosts('base', 9), ...hosts('new', 8)]);
-    const first = await h.sync(poisoned);
+    h.now += MINUTE;
+    const poisoned = [...hosts('base', 9), ...hosts('new', 8)];
+    const first = await h.sync(feed(poisoned));
     assert.equal(first.kind, 'activated');
     if (first.kind !== 'activated') return;
     assert.equal(first.generationKind, 'removals_only');
@@ -143,12 +144,23 @@ describe('mass changes are withheld until confirmed (§4.7, S4)', () => {
     assert.deepEqual(during.sources[0]?.conditions, [{ code: 'incomplete', reason: 'mass_addition_unconfirmed' }]);
     assert.ok(h.alerts.alerts.some((a) => a.kind === 'mass_change_withheld'));
 
+    // The same file again proves nothing (owner, round 11): it never counts.
     h.now += MINUTE;
-    assert.deepEqual(await h.sync(poisoned), { kind: 'confirmation_counted', confirmations: 1 });
-    h.now += MINUTE;
-    const confirmed = await h.sync(poisoned);
-    assert.equal(confirmed.kind, 'activated');
-    if (confirmed.kind === 'activated') assert.equal(confirmed.generationKind, 'full');
+    const repeat = await h.sync(feed(poisoned));
+    assert.equal(repeat.kind === 'delisting_observed' && repeat.reason, 'identical_content');
+    assert.equal((await h.checked('new-0.example.com')).matches.length, 0);
+
+    // The additions persist across three DIFFERENT later feeds, then the JSON
+    // shows them active and newly inserted (plan §4.7.3): only then they apply.
+    h.corroboration = jsonOf([...hosts('base', 9), ...hosts('new', 8)], {
+      publishedAt: T0 + 7 * MINUTE,
+      fetchedAt: T0 + 8 * MINUTE,
+      insertedAt: T0 + MINUTE,
+    });
+    for (let i = 0; i < 3; i += 1) {
+      h.now += 2 * MINUTE;
+      await h.sync(feed([...poisoned, `churn-${i}.example.com`]));
+    }
     const after = await h.checked('new-0.example.com');
     assert.equal(after.matches.length, 1);
     assert.equal(after.sources[0]?.state, 'checked');

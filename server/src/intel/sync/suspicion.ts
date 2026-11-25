@@ -1,4 +1,5 @@
-// The store side of a suspected mass delisting (plan §4.7.2). Every write is
+// The store side of a suspected mass delisting OR mass addition (plan §4.7.2,
+// §4.7.3). Every write is
 // fenced by the sync lease (I5), except the operator's acceptance, which is
 // an audited human act like a hold decision (review/decisions.ts).
 //
@@ -12,6 +13,8 @@ import type { SqlDatabase } from '../store/db.ts';
 import { FENCE } from '../store/schema.ts';
 import type { Lease } from './lease.ts';
 
+export type SuspicionDirection = 'removal' | 'addition';
+
 export interface Suspicion {
   readonly id: number;
   readonly openedGen: number;
@@ -20,6 +23,11 @@ export interface Suspicion {
   readonly trustedFetchedAt: number;
   readonly trustedEntryCount: number;
   readonly suspectedCount: number;
+  readonly direction: SuspicionDirection;
+  readonly trigger: 'single_feed' | 'cumulative';
+  /// Changes already applied in the window when it opened, and the window-start size.
+  readonly priorChanged: number;
+  readonly windowBaseline: number;
   readonly countedObservations: number;
   readonly lastCountedAt: number;
   readonly lastCountedPublishedAt: number | null;
@@ -36,6 +44,10 @@ interface SuspicionRow {
   trusted_fetched_at: number;
   trusted_entry_count: number;
   suspected_count: number;
+  direction: SuspicionDirection;
+  trigger_kind: 'single_feed' | 'cumulative';
+  prior_changed: number;
+  window_baseline: number;
   counted_observations: number;
   last_counted_at: number;
   last_counted_published_at: number | null;
@@ -52,6 +64,10 @@ const toSuspicion = (r: SuspicionRow): Suspicion => ({
   trustedFetchedAt: r.trusted_fetched_at,
   trustedEntryCount: r.trusted_entry_count,
   suspectedCount: r.suspected_count,
+  direction: r.direction,
+  trigger: r.trigger_kind,
+  priorChanged: r.prior_changed,
+  windowBaseline: r.window_baseline,
   countedObservations: r.counted_observations,
   lastCountedAt: r.last_counted_at,
   lastCountedPublishedAt: r.last_counted_published_at,
@@ -102,6 +118,10 @@ export interface NewSuspicion {
   readonly trustedFetchedAt: number;
   readonly trustedEntryCount: number;
   readonly suspected: readonly string[];
+  readonly direction: SuspicionDirection;
+  readonly trigger: 'single_feed' | 'cumulative';
+  readonly priorChanged: number;
+  readonly windowBaseline: number;
 }
 
 /// Records a new suspicion and its suspected set, in fenced chunks.
@@ -116,8 +136,9 @@ export async function createSuspicion(
     .prepare(
       `INSERT INTO delisting_suspicions
          (opened_gen, trusted_gen, opened_at, opened_published_at, trusted_fetched_at,
-          trusted_entry_count, suspected_count, status, last_counted_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${FENCE}`,
+          trusted_entry_count, suspected_count, direction, trigger_kind, prior_changed,
+          window_baseline, status, last_counted_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${FENCE}`,
     )
     .bind(
       spec.openedGen,
@@ -127,6 +148,10 @@ export async function createSuspicion(
       spec.trustedFetchedAt,
       spec.trustedEntryCount,
       spec.suspected.length,
+      spec.direction,
+      spec.trigger,
+      spec.priorChanged,
+      Math.max(1, spec.windowBaseline),
       spec.openedAt,
       lease.token,
       lease.fence,

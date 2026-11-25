@@ -190,6 +190,38 @@ identical content and has the same liveness defect (plan §4.7.2, "Not covered")
 the confirmation rule awaits real-data verification in staging; milestone 006
 waits on G-006-1.
 
+### Round 11 (2026-11-25): checkpoint committed locally; mass-change follow-up; Feature 006 approval packet
+
+**Owner decisions given** (direction and design; **no gate completed**):
+
+| Owner instruction | Recorded as |
+|---|---|
+| Authorise the four proposed local commits (buildable structure, `.gitattributes` included; exclude generated platform files, secrets, indicators, evaluation databases and unapproved Feature 006 drafts; verify each staged diff; no push, merge or deploy; no production-ready or independently-validated claim) | **Done, locally**: `f4bbad7` docs, `9d7d6a2` server core, `5b010df` client, `429b9fb` staging harness. Each staged diff inspected (file list, secrets pattern scan, no data files). **Feature 006 drafts and PRD Amendment 004 were NOT committed** (preserved untracked, hash manifest outside the repository, verified unchanged). The four generated platform files were not staged. Not pushed |
+| Approve the provisional 10% automatic mass-delisting ceiling | **Recorded as provisional** (plan §4.7.2). Not a production threshold |
+| Cumulative suspicious changes must not bypass the ceiling through several smaller steps | **Implemented locally** (plan §4.7.3 A): 24 h rolling-window limit on applied changes; the ceiling counts what the window had already applied. Security review F11 |
+| Fix the mass-addition confirmation as a separate follow-up: persistence plus corroboration, FP consequences considered, last trusted generation kept, isolation per source, regression tests, separate commit proposal | **Implemented locally, not committed** (plan §4.7.3 B and C; security review F10): 36 new tests, mutation-checked; [commit-proposal-followup.md](commit-proposal-followup.md). Production thresholds provisional; **G9 blocked** |
+| Feature 006: approve the general direction (deterministic, on-device, no AI or network; Hebrew and Arabic analysis with Hebrew and English interface; three tiers; generic urgency is not campaign evidence) | **Recorded as direction only**; drafts remain not effective (Principle VIII) |
+| Official-domain ownership: provisional FR-24 entries are not evidence; no claim-versus-link finding without verified ownership and scope; no divergent registry; do not approve domains | **Done as a proposal**: [../006-israeli-scam-intelligence/ownership-evidence-proposal.md](../006-israeli-scam-intelligence/ownership-evidence-proposal.md); FR-26-10 redrafted as unavailable by default; **no domain approved**; FR-24 files unchanged (hash recorded) |
+| Present the Feature 006 approval checkpoint; explain Principle VIII; do not silently mark T442 complete | **Done**: [../006-israeli-scam-intelligence/approval-checkpoint.md](../006-israeli-scam-intelligence/approval-checkpoint.md). **T442 stays pending**; G-006-1 not recorded |
+| Continue bounded authorised CERT Polska observation; no indefinite follow-on jobs; keep the Israeli effectiveness claim unmeasured; the corpus shortage blocks nothing else | Observation continues within the 30-minute spacing; the one queued follow-on run is bounded (48 cycles) and chains no further. **No Israeli effectiveness claim is made** |
+| Restrictions | **Observed.** No paid infrastructure, deployment, activation, external correspondence or push; FR-24 unmodified; G2b, G3b, the rest of G5, G7, G8, G9 and T442, T443, T590 pending |
+
+**Open items after round 11:** the mass-change rule has still not been verified on
+a **real** mass change (none has occurred), so **G9 stays blocked**; the
+follow-up commit awaits the owner's approval; milestone 006 waits on G-006-1.
+The round 10 open item (mass-addition confirmation by identical content) is
+**resolved locally** by plan §4.7.3.
+
+### Round 12 (2026-11-25): follow-up approved; governance ruling; observation; Feature 006 direction
+
+| Owner instruction | Recorded as |
+|---|---|
+| Approve the provisional 10% ceiling and the 24-hour cumulative protection; accept the mass-addition delay as a security trade-off; unresolved additions must read as incomplete intelligence; verify in a clean temporary worktree; commit 5 locally if it succeeds; no push, merge or deploy | **Recorded as provisional**, not production thresholds. Unresolved additions are reported as `degraded` with condition `incomplete: mass_addition_unconfirmed` (asserted in `sync.test.ts` and `mass_change_confirmation.test.ts`). Verification and commit 5: see the final report; hash in the repository history |
+| **Governance ruling: Reading 1** | **Recorded**: an explicitly owner-approved PRD Amendment file constitutes a PRD revision for Principle VIII. **T442 remains pending** and the consolidated PRD remains required before academic submission. **The ruling does not approve PRD Amendment 004 or constitution v2.4.0.** Recorded in the constitution as a proposed PATCH v2.3.2 (separate, uncommitted), in the 006 drafts and in the approval packet |
+| Let the existing bounded 48-cycle observation run finish within the licensing and retention limits; schedule no further follow-on runs | **Observed.** The queued 48-cycle run is the last; nothing further is scheduled |
+| Feature 006: keep the deterministic on-device architecture and the three-tier standard; approve the shared ownership-evidence ledger direction; keep provisional domains unverified; no claim-versus-link without approved ownership and channel scope; do not implement Feature 006 | **Recorded as direction only** (ownership proposal O-1). Nothing built; no domain approved; FR-24 unchanged |
+| Restrictions | **Observed.** G2b, G3b, the rest of G5, G7, G8, G9 and T442, T443, T590 remain pending |
+
 ---
 
 ## Decisions

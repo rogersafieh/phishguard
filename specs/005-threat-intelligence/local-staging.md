@@ -507,3 +507,23 @@ so corroboration spends no download of its own. The scheduled sync has **not**
 been re-run on real data this round: no suspicion has occurred, and the rule is
 verified on synthetic faults (27 tests) and on the real snapshots above.
 **G9 stays blocked until the rule is verified on real data in staging.**
+
+---
+
+## 15. Cumulative churn checked against the real snapshots (round 11, counts only)
+
+The window limit of plan §4.7.3 (10% over 24 h) was compared with the **real**
+snapshots already on disk. No network access; no value printed.
+
+| Observed | Figure |
+|---|---|
+| Snapshots / observed span | 15 / 10.9 h (**not extrapolated** to a day) |
+| Windows evaluated | 105 (every start and end pair within 24 h) |
+| Worst **gross removed** share inside any window | **0.26%** of the list at the window start |
+| Worst **gross added** share inside any window | **0.33%** |
+
+Both are far below the provisional 10%. This is an **observation, not a frozen
+threshold**: the span is under 11 hours, and the thresholds wait for at least
+7 days. The mass-addition and cumulative rules are verified on synthetic faults
+(`mass_change_confirmation.test.ts`); **no real mass addition has occurred**, so
+**G9 stays blocked** until the whole rule is verified on real data in staging.

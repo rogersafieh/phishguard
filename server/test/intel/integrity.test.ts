@@ -320,7 +320,8 @@ describe('8. bounded retention', () => {
     let current = hosts('w0', 10);
     const firstGen = await h.sync(feed(current));
     for (let week = 1; week <= 12; week += 1) {
-      h.now += 60 * MINUTE;
+      // A day apart: rotating 20% hourly would (rightly) trip the rolling-window limit.
+      h.now += 25 * 60 * MINUTE;
       // Rotate two of ten entries each time (20%: under both gates).
       current = [...current.slice(2), ...hosts(`w${week}`, 2)];
       const outcome = await h.sync(feed(current));

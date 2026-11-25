@@ -32,7 +32,6 @@ export const SYNTHETIC_DESCRIPTOR: SourceDescriptor = Object.freeze({
   gates: Object.freeze({
     maxRemovalRatio: 0.3,
     maxAdditionRatio: 0.5,
-    confirmationsRequired: 2,
     maxParseErrorRatio: 0.1,
     minEntries: 1,
     maxNewHoldsPerGeneration: 5,
@@ -43,7 +42,12 @@ export const SYNTHETIC_DESCRIPTOR: SourceDescriptor = Object.freeze({
       // Raised from the provisional 10% so the small synthetic lists can
       // exercise the automatic path; the 60% case still needs an operator.
       maxAutoConfirmRemovalRatio: 0.5,
+      // Higher still: the synthetic mass additions are most of a ten-entry list.
+      maxAutoConfirmAdditionRatio: 0.9,
     }),
+    // Loose, so the small synthetic lists are not tripped by the window; the
+    // window tests set their own.
+    cumulative: { windowMs: 24 * 60 * 60_000, maxRemovalRatio: 0.9, maxAdditionRatio: 0.9 },
   }),
 });
 
@@ -85,11 +89,14 @@ export function jsonOf(
     readonly fetchedAt: number;
     readonly deleted?: ReadonlyMap<string, number>;
     readonly tag?: string;
+    /// The InsertDate every record carries (default: a day before T0).
+    readonly insertedAt?: number;
   },
 ): CorroborationSnapshot {
   const records = new Map<string, { insertedAt: number | null; deletedAt: number | null }>();
-  for (const value of active) records.set(value, { insertedAt: T0 - 24 * HOUR, deletedAt: null });
-  for (const [value, at] of options.deleted ?? []) records.set(value, { insertedAt: T0 - 24 * HOUR, deletedAt: at });
+  const insertedAt = options.insertedAt ?? T0 - 24 * HOUR;
+  for (const value of active) records.set(value, { insertedAt, deletedAt: null });
+  for (const [value, at] of options.deleted ?? []) records.set(value, { insertedAt, deletedAt: at });
   return {
     fetchedAt: options.fetchedAt,
     publishedAt: options.publishedAt,

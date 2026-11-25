@@ -332,7 +332,7 @@ it set.
 | **Generation identifier reuse** | `AUTOINCREMENT` (A2). Rows are never deleted while referenced; old generations become compact tombstones. Cross-source references always use `(sourceId, gen_id)` | Allocate, delete the highest row, allocate again: the new ID is strictly greater |
 | **Rollback followed by another sync** | (a) One transaction CASes `active_gen` back to target `T`, which must be a retained, complete, non-rejected **ancestor**. It marks every generation above `T` as `reverting` and records their hashes in `rejected_content`. Readers are correct **immediately**: everything added above `T` is now invisible, and everything removed above `T` is visible again. (b) A fenced, idempotent physical revert, newest first. (c) I4 blocks any new generation until (b) finishes. (d) The next sync diffs against `T`, and rejected content is refused, so the rolled-back data isn't silently re-applied. Only the owner can release rejected content | Roll back G+2 → G, then sync: no row from G+1 or G+2 is visible at G+3. Re-fetching G+2's content is refused |
 | **Readers querying during activation** | A single-statement snapshot (§3.4). Activation's CAS is one write. There is no read of the pointer separate from the rows. D1 read replication stays **disabled** in Feature 005 (A5) | A reader hammered during activation: each answer is entirely G or entirely G+1, never mixed, and reports which |
-| **Expiry and legitimate mass delisting** | Entries leaving the feed are removed by the diff. A removal at or below the threshold is applied at once. A removal **above** it, with structural signals intact, activates a **`withheld`** generation (changed 2026-11-25): **nothing from that feed is applied**, the last trusted list stays in force, and the source is flagged `incomplete: mass_delisting_unconfirmed` until the same content is re-fetched K times (§4.7). A removed entry is matched until then, never reported as a clean no-match. History is kept only for metrics and rollback | A legitimate 40% delisting: the trusted list stays, the state is `incomplete`, and the delisting is applied once K consistent re-fetches confirm it. A cut-off download with no length: `withheld`, the trusted list unchanged, then the first good fetch recovers. A truncated download **with** a declared length: `failed`, the active one untouched |
+| **Expiry and legitimate mass delisting** | Entries leaving the feed are removed by the diff. A removal at or below the threshold is applied at once. A removal **above** it, with structural signals intact, activates a **`withheld`** generation (changed 2026-11-25): **nothing from that feed is applied**, the last trusted list stays in force, and the source is flagged `incomplete: mass_delisting_unconfirmed` until the suspicion is resolved by persistence plus JSON corroboration, or an operator (§4.7.2, §4.7.3). A removed entry is matched until then, never reported as a clean no-match. History is kept only for metrics and rollback | A legitimate 40% delisting: the trusted list stays, the state is `incomplete`, and the delisting is applied once K consistent re-fetches confirm it. A cut-off download with no length: `withheld`, the trusted list unchanged, then the first good fetch recovers. A truncated download **with** a declared length: `failed`, the active one untouched |
 | **Bounded retention** | Rollback horizon `H`. GC deletes rows with `removed_gen ≤ min_retained_gen` and compacts generations older than `H` into tombstones. Tombstones are kept for audit and for `rejected_content` for a fixed period. Decided holds are retained for audit. Unchanged content creates no generation. Work per run is bounded. Storage watermark alerts fire at 50% and 80% of the per-database limit | Growth across simulated weeks stays bounded; a rollback target older than `H` is refused |
 | **Stale and incomplete at once** | `stale` (from `last_success_at`), `incomplete` (from the active generation) and `pending_review` (from holds) are computed independently and reported together | A `removals_only` or `withheld` generation whose source then stops updating, with a pending hold on the host, reports all three conditions |
 
@@ -389,7 +389,8 @@ only after full validation.
 | A source timestamp more than **1 hour ahead** of our clock (added 2026-11-25, security review F4) | `failed: published_at_in_future`. Otherwise one such fetch would make every later feed look like a replay |
 | An entry count below the floor | `failed` |
 | **Removals above R%**, with every structural check intact. **Checked first** (F3, F9) | **`withheld`**, `incomplete: mass_delisting_unconfirmed` (changed 2026-11-25). **Nothing from the feed is applied**, not the removals and not the additions: the last trusted generation stays in force. A **suspicion** records the suspected removals. Later feeds are observed against it (§4.7.2): the change is applied only when the removals **persist** over K counted observations **and** the source's JSON **corroborates** them, or an authorised operator accepts it. A feed that restores them refutes it. Identical re-fetches never count (changed 2026-11-25, round 10) |
-| **Additions above A%** (a sudden mass addition, the poisoning direction) | **`removals_only`**: the diff's removals applied, its additions withheld, `incomplete: mass_addition_unconfirmed`, owner alerted |
+| **Additions above A%**, or **above the new-hold flood limit** (a sudden mass addition, the poisoning direction) | **`removals_only`**: the diff's removals applied, its additions withheld, `incomplete: mass_addition_unconfirmed`, owner alerted. A **suspicion** records the suspected additions; they apply only when they **persist** over K counted observations **and** the JSON corroborates them as active and newly inserted, or an operator accepts (§4.7.3; changed round 11: identical-content confirmation is gone) |
+| **Changes applied over a 24 h window** above the cumulative limit (several smaller steps; added round 11) | The same withholding as a single large feed, trigger `cumulative`; counted gross, against the list at the window start (§4.7.3) |
 | **An addition in the high-impact set** | Not a gate failure. The addition becomes a **pending hold** (§5); the rest of the generation proceeds |
 
 **Why a delisting is withheld, not applied (2026-11-25, F9; called "F6" in the round 8 and 9 reports).** A removal only
@@ -551,10 +552,109 @@ counted observation tries again. **There is no timeout that applies a change.**
    suspicion): the withheld generation is re-judged on the next feed, which
    re-opens the suspicion. Nothing is applied.
 
-**Not covered by this rule:** a withheld **mass addition** still confirms by
-identical content, and has the same liveness defect against a list that changes
-every 30 minutes. It fails safe (additions withheld, source `incomplete`). It
-is recorded as an open item, not changed this round.
+**Mass additions** use the same idea (persistence plus corroboration, not identical files): see §4.7.3.
+
+#### 4.7.3 Cumulative changes and mass additions (owner, round 11, 2026-11-25; implemented locally, provisional)
+
+The owner approved the **10% automatic ceiling** and asked for two follow-ups:
+several smaller steps must not slip past it, and the mass-addition
+confirmation, which had the same liveness defect as the old delisting rule,
+must use persistence and corroboration instead of identical complete files.
+**All values are provisional; G9 stays blocked.**
+
+**A. The rolling-window limit (cumulative changes).** `R` and `A` bound one
+feed. Ten feeds that each stay under `R` would still remove everything, so the
+changes *applied* over a window are bounded as well.
+
+| Item | Rule |
+|---|---|
+| Window | `cumulative.windowMs` = **24 h** (provisional) |
+| Counted | Gross removals and gross additions of generations that actually changed the list (`full`, `removals_only`) inside the window. **An addition never offsets a removal** |
+| Not counted | The first load (no parent); `withheld` and `rekey` generations; a generation that closed a **confirmed** suspicion (those changes were confirmed one by one) |
+| Baseline (denominator) | The list **at the window start**: current size + removed in window − added in window (floor 1) |
+| Trip | (removed in window + this feed's removals) / baseline > `cumulative.maxRemovalRatio` (**10%**), and this feed removes something → **`withheld`**, `mass_delisting_unconfirmed`, trigger `cumulative`. Additions: the same with `maxAdditionRatio` (**10%**) → `removals_only`, `mass_addition_unconfirmed`. A full window never withholds a feed that changes nothing in that direction |
+| Opened suspicion | Records `trigger_kind` (`single_feed` or `cumulative`), `prior_changed` (what the window had already applied) and `window_baseline` |
+| Automatic ceiling | (suspected + `prior_changed`) / `window_baseline` > ceiling → **requires an operator**, whatever the JSON says. So steps of 4%, 4% and 4% cannot add up to an automatic confirmation: the third is withheld and, at 12%, needs an operator |
+
+Sanity check against the **real** snapshots on disk (counts only, observed
+span 10.9 h, 15 snapshots, 105 windows; **not extrapolated** to a day): the
+worst gross removed share inside any window was **0.26%** and the worst added
+share **0.33%**, far below 10%.
+
+**B. A withheld mass addition** (additions or new holds above `A`, the flood
+limit, or the window limit). Ordinary removals below `R` are applied, as for any
+feed; the additions are withheld; the source reports `incomplete:
+mass_addition_unconfirmed`. A suspicion of direction `addition` records the
+**suspected additions** S (additions plus new holds).
+
+- **Identical content never counts** and never confirms: a frozen source serving
+  one file again and again would otherwise confirm the additions, and a live list
+  never repeats a file.
+- **Persistence.** Denominator |S|. A later feed in which fewer than **99%** of S
+  are still present **refutes** the suspicion (the additions vanished: a
+  transient or injected feed); the feed is then judged afresh. A feed counts only
+  if its content is new, it is ≥ 30 min after the previous counted observation,
+  its published-at is newer, and it adds no further mass of entries outside S
+  (`additional_mass_addition`).
+- **K = 3 counted observations**, then, in order:
+  1. **Ceiling.** (|S| + `prior_changed`) / `window_baseline` above
+     `maxAutoConfirmAdditionRatio` (**10%**, provisional) → **requires an
+     operator**. A poisoned addition makes *legitimate* domains look listed, and a
+     fault upstream of both formats corroborates itself, so size alone sends it to
+     a person.
+  2. **JSON corroboration**, with the same timing rules as removals (available,
+     dated, not future-dated, published after the suspicion opened, fresh, not
+     frozen, contemporaneous). Then:
+
+     | Check | Rule | Otherwise |
+     |---|---|---|
+     | Not contradicted | persisting suspected additions that are **absent** from the JSON or carry a past DeleteDate ≤ **1%**. Denominator: the persisting suspected additions | `contradicted`: the TXT is the faulty one; alert, nothing applied |
+     | JSON complete | stable entries (in both the trusted list and the TXT) active in the JSON ≥ **99%** | `json_incomplete` |
+     | Newly inserted | persisting suspected additions **active** in the JSON with an **InsertDate** that fits a *new* entry (not missing, not in the future, not older than our last trusted sight of the list minus 2 h) ≥ **99%** | `insufficient_corroboration`. An entry the source listed long ago that our trusted list lacked is not a new addition and is not corroborated by this rule |
+  3. **Confirmation** applies the confirming feed's diff **without** S counted
+     against the gates (so the change just confirmed cannot re-trigger one), as a
+     `full` generation. **High-impact entries are still quarantined** as pending
+     holds for human review: confirmation goes through the ordinary diff, and a
+     poisoned feed cannot make a protected-zone or watchlist domain go live.
+- **While a suspicion is open nothing from later feeds is applied**, ordinary
+  additions included (the same rule as for delisting). Trade-off, stated: a
+  genuine large addition, and any other new entry, is delayed by at least K × 30
+  min (about 1.5 h) and longer while the JSON is unusable. The first
+  `removals_only` generation has already applied the ordinary removals.
+- **A mass removal supersedes an open addition suspicion**: it is closed as
+  `superseded` (`mass_removal_observed`), the feed is judged afresh, withheld, and
+  a delisting suspicion opens. An addition suspicion never blocks the delisting
+  safeguards.
+- **No timeout applies a change.** An operator may accept a suspicion with a
+  reason (`acceptSuspectedDelisting`, either direction); acceptance applies
+  nothing by itself and a refuting feed still refutes it.
+
+**C. Isolation between sources.** A suspicion, a quarantine hold and a degraded
+state belong to one source's own store and generation. A lookup reports each
+source's state separately, so an unresolved suspicion in one source leaves every
+other approved source answering normally (test: *an unresolved suspicion stays
+inside its own source*).
+
+**D. Recovery procedures for additions** (in addition to §4.7.2's six):
+
+7. **A suspected addition that is contradicted** (the JSON lacks the entries):
+   treat the TXT as faulty; wait for a TXT without them, which refutes it.
+8. **Requires operator** (above the ceiling, or JSON persistently unusable):
+   verify against the source's own announcement, then record an acceptance; the
+   additions apply on the next counted observation in which they still persist.
+9. **A wrong confirmation of an addition:** roll back with `sync/rollback.ts`
+   within the horizon H. Reviewing the false positives it caused is a lookup
+   concern: the quarantine rules of §5 still apply to any high-impact entry.
+
+**E. Residual risk, stated.** A fault shared by both formats that adds or removes
+less than the ceiling in each step *and* less than the window limit in total is
+undetectable by comparing formats; the thresholds are provisional and are frozen
+only after at least 7 days of observation. Real-data verification of the whole
+rule in staging remains open, so **G9 stays blocked**.
+
+Tests: `test/intel/mass_change_confirmation.test.ts` (36), plus the rewritten
+mass-addition test in `sync.test.ts`. Disabling the window check, the prior-changes
+term of the ceiling, or the addition corroboration makes 3, 1 and 3 of them fail.
 
 `R`, `A`, `K`, `ε` and the floor are **set from 005-M2 measurement** of real
 feed churn. No value is invented here.

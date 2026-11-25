@@ -35,12 +35,17 @@ export type AdminAlert =
       readonly removals: number;
     }
   | {
-      /// A suspected mass delisting changed state (plan §4.7.2). Counts only.
+      /// A suspected mass delisting OR mass addition changed state (plan §4.7.2,
+      /// §4.7.3). Counts only. (The kind's name predates the addition rule.)
       readonly kind: 'delisting_suspicion';
       readonly sourceId: string;
       readonly suspicionId: number;
+      readonly direction: 'removal' | 'addition';
+      /// A single large feed, or the rolling-window total (plan §4.7.3).
+      readonly trigger: 'single_feed' | 'cumulative';
       readonly event:
         | 'opened'
+        | 'superseded'
         | 'refuted'
         | 'awaiting_corroboration'
         | 'contradicted'

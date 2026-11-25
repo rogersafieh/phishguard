@@ -5,11 +5,12 @@
 //   recover residues (I6)
 //   fetch ─fail─▶ record error; exit                    (active untouched)
 //   content rejected before ─▶ exit
-//   content == active ─▶ heartbeat, or count a confirmation of a mass ADDITION
+//   content == active ─▶ heartbeat (never a confirmation: identical content proves nothing)
 //   parse + structural gates ─fail─▶ exit                (active untouched)
-//   a suspected mass delisting is open ─▶ observe it (plan §4.7.2): nothing
-//       is applied unless its removals persisted over K counted observations
-//       AND the JSON corroborates them (or an operator accepted it)
+//   a suspected mass delisting or mass addition is open ─▶ observe it (plan
+//       §4.7.2, §4.7.3): nothing is applied unless the suspected entries
+//       persisted over K counted observations AND the JSON corroborates them
+//       (or an operator accepted it)
 //   diff vs active → gates → allocate G → stage (fenced, chunked) → validate
 //   activate (one CAS transaction) → bookkeeping → alerts
 //
@@ -32,23 +33,26 @@ import type { SqlDatabase } from '../store/db.ts';
 import { FENCE } from '../store/schema.ts';
 import type { GenerationKind, IncompleteReason, MatchType } from '../types.ts';
 import { computeDiff, type LiveHold, type VisibleIndicator } from './diff.ts';
+import { evaluateAdditionCorroboration } from './addition.ts';
 import {
+  assessAdditionObservation,
   assessObservation,
   evaluateCorroboration,
-  type CorroborationResult,
+  type CorroborationReason,
   type CorroborationSnapshot,
+  type CorroborationStatus,
   type ObservationReason,
 } from './delisting.ts';
 import { decideGeneration, parseErrorTooHigh } from './gates.ts';
 import {
   activateGeneration,
   allocateGeneration,
-  countConfirmation,
   heartbeat,
   markFailed,
   readControl,
   recordAttempt,
   validateStaged,
+  windowUsage,
 } from './generation.ts';
 import { acquireLease, LeaseLostError, newLeaseToken, releaseLease, renewLease } from './lease.ts';
 import { recover, revertGeneration } from './revert.ts';
@@ -63,6 +67,7 @@ import {
   seenContent,
   suspectedValues,
   type Suspicion,
+  type SuspicionDirection,
 } from './suspicion.ts';
 
 export interface FetchedFeed {
@@ -112,18 +117,19 @@ export type SyncOutcome =
   | { readonly kind: 'fetch_failed' }
   | { readonly kind: 'rejected_content' }
   | { readonly kind: 'heartbeat' }
-  | { readonly kind: 'confirmation_counted'; readonly confirmations: number }
   | {
-      /// A suspected mass delisting is open and this feed changed nothing
-      /// visible: the last trusted generation stays active.
+      /// A suspected mass delisting OR mass addition is open and this feed
+      /// changed nothing visible: the last trusted generation stays active.
+      /// (The kind's name predates the addition rule.)
       readonly kind: 'delisting_observed';
       readonly suspicionId: number;
+      readonly direction: SuspicionDirection;
       readonly reason: ObservationReason;
       readonly counted: boolean;
       readonly countedObservations: number;
       /// Null when the feed was not parsed (an identical repeat).
       readonly persistenceRatio: number | null;
-      readonly corroboration: CorroborationResult | null;
+      readonly corroboration: CorroborationSummary | null;
       readonly requiresOperator: boolean;
     }
   | { readonly kind: 'failed'; readonly code: SyncFailure }
@@ -149,10 +155,12 @@ export type SyncOutcome =
 /// genuine feed look like a replay (S3) and freeze the source.
 export const MAX_PUBLISHED_AT_SKEW_MS = 60 * 60 * 1000;
 
-/// Identical-content confirmation now applies to a mass ADDITION only. A
-/// withheld mass delisting with no governing suspicion (for example a crash
-/// between activation and bookkeeping) is simply judged again, which re-opens it.
-const MASS_REASONS: readonly (IncompleteReason | null)[] = ['mass_addition_unconfirmed'];
+/// What the JSON check reported, for either direction. Counts only.
+export interface CorroborationSummary {
+  readonly status: CorroborationStatus;
+  readonly reason: CorroborationReason;
+  readonly counts: Readonly<Record<string, number>>;
+}
 
 type SuspicionEvent = Extract<AdminAlert, { kind: 'delisting_suspicion' }>['event'];
 
@@ -162,12 +170,13 @@ function observed(
   counted: boolean,
   countedObservations: number,
   persistenceRatio: number | null,
-  corroboration: CorroborationResult | null,
+  corroboration: CorroborationSummary | null,
   requiresOperator: boolean,
 ): SyncOutcome {
   return {
     kind: 'delisting_observed',
     suspicionId: suspicion.id,
+    direction: suspicion.direction,
     reason,
     counted,
     countedObservations,
@@ -230,33 +239,27 @@ export async function runSync(deps: SyncDeps): Promise<SyncOutcome> {
       return { kind: 'rejected_content' };
     }
 
-    let confirmed = false;
     const active = control.active;
-    const suspicion = await governingSuspicion(db, lease, control.activeGen, deps.now());
+    let suspicion = await governingSuspicion(db, lease, control.activeGen, deps.now());
     if (suspicion !== null && (await seenContent(db, suspicion.id)).has(sha)) {
       // A frozen repeat proves nothing about completeness (owner, round 9).
       await heartbeat(db, lease, deps.now());
       await recordObservation(db, lease, suspicion.id, fetchedAt, sha, 'identical_content', -1, -1, null);
       return observed(suspicion, 'identical_content', false, suspicion.countedObservations, null, null, false);
     }
-    // Unchanged content is a heartbeat, EXCEPT for a withheld delisting whose
-    // suspicion record is missing: that is judged again below, which re-opens it.
+    // Unchanged content is a heartbeat, EXCEPT for a withheld change whose
+    // suspicion record is missing (for example a crash between activation and
+    // bookkeeping): that is judged again below, which re-opens it. Identical
+    // content never confirms anything (plan §4.7.2, §4.7.3).
     if (
       suspicion === null &&
       active !== null &&
       sha === active.contentSha256 &&
-      active.incompleteReason !== 'mass_delisting_unconfirmed'
+      active.incompleteReason !== 'mass_delisting_unconfirmed' &&
+      active.incompleteReason !== 'mass_addition_unconfirmed'
     ) {
       await heartbeat(db, lease, deps.now());
-      if (active.completeness === 'incomplete' && MASS_REASONS.includes(active.incompleteReason)) {
-        const confirmations = await countConfirmation(db, lease, active.genId);
-        if (confirmations < gates.confirmationsRequired) {
-          return { kind: 'confirmation_counted', confirmations };
-        }
-        confirmed = true;
-      } else {
-        return { kind: 'heartbeat' };
-      }
+      return { kind: 'heartbeat' };
     }
 
     const parsed = parseDomainList(fetched.bytes, {
@@ -292,69 +295,122 @@ export async function runSync(deps: SyncDeps): Promise<SyncOutcome> {
     const holds = parent === null ? [] : await liveHolds(db, parent);
     const watchlist = deps.watchlist ?? WATCHLIST;
     const diff = computeDiff(parsed.entries, visible, holds, (value) => highImpactTrigger(value, watchlist));
+    // What the rolling window has already applied (plan §4.7.3).
+    const window =
+      parent === null ? null : await windowUsage(db, parent, visible.length, fetchedAt, gates.cumulative.windowMs);
 
-    // ── An open suspected mass delisting (plan §4.7.2) ──────────────────────
-    let confirmedDelisting: { suspicion: Suspicion; suspected: ReadonlySet<string>; byOperator: boolean } | null = null;
+    // An open ADDITION suspicion yields to a mass removal: the feed is then
+    // judged afresh below, which withholds it and opens a delisting suspicion.
+    if (
+      suspicion !== null &&
+      suspicion.direction === 'addition' &&
+      decideGeneration(diff, visible.length, gates, window).kind === 'withheld'
+    ) {
+      await closeSuspicion(db, lease, suspicion.id, 'superseded', 'mass_removal_observed', null, deps.now());
+      alerts.emit({
+        kind: 'delisting_suspicion',
+        sourceId: descriptor.id,
+        suspicionId: suspicion.id,
+        direction: suspicion.direction,
+        trigger: suspicion.trigger,
+        event: 'superseded',
+        suspected: suspicion.suspectedCount,
+        persisting: 0,
+        countedObservations: suspicion.countedObservations,
+        detail: 'mass_removal_observed',
+        acceptedByOperator: suspicion.acceptedAt !== null,
+      });
+      suspicion = null;
+    }
+
+    // ── An open suspected mass change (plan §4.7.2 removals, §4.7.3 additions) ──
+    let confirmedChange: {
+      suspicion: Suspicion;
+      suspected: ReadonlySet<string>;
+      byOperator: boolean;
+    } | null = null;
     if (suspicion !== null) {
+      const sus = suspicion;
+      const adding = sus.direction === 'addition';
       const policy = gates.delisting;
-      const suspected = await suspectedValues(db, suspicion.id);
+      const suspected = await suspectedValues(db, sus.id);
       const suspectedSet = new Set(suspected);
       const feedSet = new Set(parsed.entries.map((e) => e.value));
-      const assessment = assessObservation({
+      // Entries of this feed's diff, in the direction under suspicion, that are
+      // NOT in the suspected set: a further mass of them is a different fault.
+      const otherChanges = adding
+        ? diff.additions.filter((e) => !suspectedSet.has(e.value)).length +
+          diff.newHolds.filter((h) => !suspectedSet.has(h.entry.value)).length
+        : diff.removals.filter((r) => !suspectedSet.has(r.value)).length;
+      const assessment = (adding ? assessAdditionObservation : assessObservation)({
         suspected,
         feed: feedSet,
-        otherRemovals: diff.removals.filter((r) => !suspectedSet.has(r.value)).length,
+        otherRemovals: otherChanges,
         trustedEntryCount: visible.length,
         fetchedAt,
         publishedAt: parsed.sourcePublishedAt,
         contentSha256: sha,
         // Identical repeats were already turned away before parsing.
         seenShas: new Set(),
-        lastCountedAt: suspicion.lastCountedAt,
-        lastCountedPublishedAt: suspicion.lastCountedPublishedAt,
-        maxRemovalRatio: gates.maxRemovalRatio,
+        lastCountedAt: sus.lastCountedAt,
+        lastCountedPublishedAt: sus.lastCountedPublishedAt,
+        maxRemovalRatio: adding ? gates.maxAdditionRatio : gates.maxRemovalRatio,
         config: policy,
       });
       const note = (reason: string, corroboration: string | null) =>
-        recordObservation(db, lease, suspicion.id, fetchedAt, sha, reason, assessment.persisting, assessment.reappeared, corroboration);
+        recordObservation(db, lease, sus.id, fetchedAt, sha, reason, assessment.persisting, assessment.reappeared, corroboration);
       const alert = (event: SuspicionEvent, count: number, detail: string | null) =>
         alerts.emit({
           kind: 'delisting_suspicion',
           sourceId: descriptor.id,
-          suspicionId: suspicion.id,
+          suspicionId: sus.id,
+          direction: sus.direction,
+          trigger: sus.trigger,
           event,
-          suspected: suspicion.suspectedCount,
+          suspected: sus.suspectedCount,
           persisting: assessment.persisting,
           countedObservations: count,
           detail,
-          acceptedByOperator: suspicion.acceptedAt !== null,
+          acceptedByOperator: sus.acceptedAt !== null,
         });
 
       if (assessment.reason === 'refuted') {
-        // The removals came back: the opening feed was cut off. This feed is
+        // The suspected change did not hold: a removal came back, or an addition
+        // vanished, so the opening feed was cut off or injected. This feed is
         // then judged afresh against the trusted list, below.
         await note('refuted', null);
-        await closeSuspicion(db, lease, suspicion.id, 'refuted', 'removals_reappeared', null, deps.now());
-        alert('refuted', suspicion.countedObservations, null);
+        await closeSuspicion(
+          db,
+          lease,
+          sus.id,
+          'refuted',
+          adding ? 'additions_vanished' : 'removals_reappeared',
+          null,
+          deps.now(),
+        );
+        alert('refuted', sus.countedObservations, null);
       } else if (assessment.reason !== 'counted') {
         await note(assessment.reason, null);
         await heartbeat(db, lease, deps.now());
-        return observed(suspicion, assessment.reason, false, suspicion.countedObservations, assessment.persistenceRatio, null, false);
+        return observed(sus, assessment.reason, false, sus.countedObservations, assessment.persistenceRatio, null, false);
       } else {
-        const count = await countObservation(db, lease, suspicion.id, fetchedAt, parsed.sourcePublishedAt);
+        const count = await countObservation(db, lease, sus.id, fetchedAt, parsed.sourcePublishedAt);
         await heartbeat(db, lease, deps.now());
         if (count < policy.observationsRequired) {
           await note('counted', null);
-          return observed(suspicion, 'counted', true, count, assessment.persistenceRatio, null, false);
+          return observed(sus, 'counted', true, count, assessment.persistenceRatio, null, false);
         }
-        const byOperator = suspicion.acceptedAt !== null;
+        const byOperator = sus.acceptedAt !== null;
         if (!byOperator) {
-          const share = suspicion.trustedEntryCount === 0 ? 1 : suspicion.suspectedCount / suspicion.trustedEntryCount;
-          if (share > policy.maxAutoConfirmRemovalRatio) {
+          // The ceiling counts what the window had ALREADY applied as well, so
+          // several smaller steps cannot add up to an automatic confirmation.
+          const share = (sus.suspectedCount + sus.priorChanged) / Math.max(1, sus.windowBaseline);
+          const ceiling = adding ? policy.maxAutoConfirmAdditionRatio : policy.maxAutoConfirmRemovalRatio;
+          if (share > ceiling) {
             await note('counted', 'requires_operator');
-            await recordCorroboration(db, lease, suspicion.id, 'requires_operator', null, null);
+            await recordCorroboration(db, lease, sus.id, 'requires_operator', null, null);
             alert('requires_operator', count, 'above_automatic_ceiling');
-            return observed(suspicion, 'counted', true, count, assessment.persistenceRatio, null, true);
+            return observed(sus, 'counted', true, count, assessment.persistenceRatio, null, true);
           }
           let json: CorroborationSnapshot | null = null;
           try {
@@ -362,39 +418,56 @@ export async function runSync(deps: SyncDeps): Promise<SyncOutcome> {
           } catch {
             json = null;
           }
-          const result = evaluateCorroboration({
+          const evidence = {
             json,
             suspected: assessment.persistingValues,
             stable: visible.map((v) => v.value).filter((v) => !suspectedSet.has(v) && feedSet.has(v)),
-            openedAt: suspicion.openedAt,
-            trustedFetchedAt: suspicion.trustedFetchedAt,
+            openedAt: sus.openedAt,
+            trustedFetchedAt: sus.trustedFetchedAt,
             observedAt: fetchedAt,
-            previousJsonSha: suspicion.lastJsonSha256,
-            previousJsonPublishedAt: suspicion.lastJsonPublishedAt,
+            previousJsonSha: sus.lastJsonSha256,
+            previousJsonPublishedAt: sus.lastJsonPublishedAt,
             thresholds: policy.corroboration,
-          });
+          };
+          const checked = adding ? evaluateAdditionCorroboration(evidence) : evaluateCorroboration(evidence);
+          const result: CorroborationSummary = {
+            status: checked.status,
+            reason: checked.reason,
+            counts: { ...checked.counts },
+          };
           const summary = `${result.status}:${result.reason}`;
           await note('counted', summary);
-          await recordCorroboration(db, lease, suspicion.id, summary, json?.contentSha256 ?? null, json?.publishedAt ?? null);
+          await recordCorroboration(db, lease, sus.id, summary, json?.contentSha256 ?? null, json?.publishedAt ?? null);
           if (result.status !== 'corroborated') {
             alert(result.status === 'contradicted' ? 'contradicted' : 'awaiting_corroboration', count, result.reason);
-            return observed(suspicion, 'counted', true, count, assessment.persistenceRatio, result, false);
+            return observed(sus, 'counted', true, count, assessment.persistenceRatio, result, false);
           }
         } else {
           await note('counted', 'operator_accepted');
         }
-        confirmedDelisting = { suspicion, suspected: suspectedSet, byOperator };
+        confirmedChange = { suspicion: sus, suspected: suspectedSet, byOperator };
       }
     }
 
-    // A confirmed delisting is judged by the ordinary gates on everything ELSE
-    // in the feed, so its accumulated additions still face the addition gate.
-    const confirmedSet = confirmedDelisting?.suspected ?? null;
-    const gateDiff = confirmedSet === null ? diff : { ...diff, removals: diff.removals.filter((r) => !confirmedSet.has(r.value)) };
-    const decision = decideGeneration(gateDiff, visible.length, gates, confirmed);
+    // A confirmed change is judged by the ordinary gates on everything ELSE in
+    // the feed, so the change just confirmed cannot re-trigger a gate, while
+    // anything else this feed brings still faces them.
+    const confirmedSet = confirmedChange?.suspected ?? null;
+    const gateDiff =
+      confirmedSet === null || confirmedChange === null
+        ? diff
+        : confirmedChange.suspicion.direction === 'addition'
+          ? {
+              ...diff,
+              additions: diff.additions.filter((e) => !confirmedSet.has(e.value)),
+              newHolds: diff.newHolds.filter((h) => !confirmedSet.has(h.entry.value)),
+            }
+          : { ...diff, removals: diff.removals.filter((r) => !confirmedSet.has(r.value)) };
+    const decision = decideGeneration(gateDiff, visible.length, gates, window);
 
     // A suspected mass delisting applies NOTHING: the last trusted list stays in
-    // force. A mass addition still honours its removals. (Changed 2026-11-25.)
+    // force. A mass addition withholds the additions and still honours its
+    // (below-R) removals. (Changed 2026-11-25.)
     const plan =
       decision.kind === 'full'
         ? diff
@@ -468,8 +541,9 @@ export async function runSync(deps: SyncDeps): Promise<SyncOutcome> {
     );
     if (!activated) return { kind: 'lease_lost' };
 
-    if (confirmedDelisting !== null) {
-      const done = confirmedDelisting;
+    if (confirmedChange !== null) {
+      const done = confirmedChange;
+      const adding = done.suspicion.direction === 'addition';
       await closeSuspicion(
         db,
         lease,
@@ -483,15 +557,21 @@ export async function runSync(deps: SyncDeps): Promise<SyncOutcome> {
         kind: 'delisting_suspicion',
         sourceId: descriptor.id,
         suspicionId: done.suspicion.id,
+        direction: done.suspicion.direction,
+        trigger: done.suspicion.trigger,
         event: 'confirmed',
         suspected: done.suspicion.suspectedCount,
-        persisting: diff.removals.filter((r) => done.suspected.has(r.value)).length,
+        persisting: adding
+          ? diff.additions.filter((e) => done.suspected.has(e.value)).length +
+            diff.newHolds.filter((h) => done.suspected.has(h.entry.value)).length
+          : diff.removals.filter((r) => done.suspected.has(r.value)).length,
         countedObservations: done.suspicion.countedObservations + 1,
         detail: null,
         acceptedByOperator: done.byOperator,
       });
     }
-    if (decision.kind === 'withheld' && parent !== null) {
+    if (decision.kind !== 'full' && parent !== null) {
+      const adding = decision.kind === 'removals_only';
       // The trusted list's own fetch time: the last generation that was not
       // itself a withheld one (a re-key keeps its parent's content).
       const trusted = await db
@@ -502,32 +582,44 @@ export async function runSync(deps: SyncDeps): Promise<SyncOutcome> {
         )
         .bind(parent)
         .first<{ gen_id: number; fetched_at: number }>();
-      const id = await createSuspicion(
-        db,
-        lease,
-        {
-          openedGen: alloc.genId,
-          trustedGen: trusted?.gen_id ?? parent,
-          openedAt: fetchedAt,
-          openedPublishedAt: parsed.sourcePublishedAt,
-          openedSha256: sha,
-          trustedFetchedAt: trusted?.fetched_at ?? fetchedAt,
-          trustedEntryCount: visible.length,
-          suspected: diff.removals.map((r) => r.value),
-        },
-        descriptor.limits.chunkRows,
-        () => renewLease(db, lease, deps.now(), deps.leaseTtlMs),
-      );
+      const suspectedNow = adding
+        ? [...diff.additions.map((e) => e.value), ...diff.newHolds.map((h) => h.entry.value)]
+        : diff.removals.map((r) => r.value);
+      const id =
+        suspectedNow.length === 0
+          ? null
+          : await createSuspicion(
+              db,
+              lease,
+              {
+                openedGen: alloc.genId,
+                trustedGen: trusted?.gen_id ?? parent,
+                openedAt: fetchedAt,
+                openedPublishedAt: parsed.sourcePublishedAt,
+                openedSha256: sha,
+                trustedFetchedAt: trusted?.fetched_at ?? fetchedAt,
+                trustedEntryCount: visible.length,
+                suspected: suspectedNow,
+                direction: adding ? 'addition' : 'removal',
+                trigger: decision.trigger,
+                priorChanged: adding ? (window?.added ?? 0) : (window?.removed ?? 0),
+                windowBaseline: window?.baseline ?? visible.length,
+              },
+              descriptor.limits.chunkRows,
+              () => renewLease(db, lease, deps.now(), deps.leaseTtlMs),
+            );
       if (id !== null) {
         alerts.emit({
           kind: 'delisting_suspicion',
           sourceId: descriptor.id,
           suspicionId: id,
+          direction: adding ? 'addition' : 'removal',
+          trigger: decision.trigger,
           event: 'opened',
-          suspected: diff.removals.length,
-          persisting: diff.removals.length,
+          suspected: suspectedNow.length,
+          persisting: suspectedNow.length,
           countedObservations: 0,
-          detail: null,
+          detail: decision.trigger,
           acceptedByOperator: false,
         });
       }

@@ -28,7 +28,7 @@
 //
 // Nothing here is a production threshold. Every value is provisional.
 
-import type { CorroborationThresholds, DelistingConfirmation } from '../sources/types.ts';
+import type { CorroborationThresholds, CumulativeLimits, DelistingConfirmation } from '../sources/types.ts';
 
 const MINUTE = 60_000;
 
@@ -42,6 +42,8 @@ export const PROVISIONAL_DELISTING_CONFIRMATION: DelistingConfirmation = Object.
   // a JSON cut at the same point as the TXT corroborates itself (plan §4.7.2),
   // so anything larger needs a recorded operator acceptance.
   maxAutoConfirmRemovalRatio: 0.1,
+  // The same ceiling for a suspected mass ADDITION (plan §4.7.3).
+  maxAutoConfirmAdditionRatio: 0.1,
   corroboration: Object.freeze({
     minCorroborationRatio: 0.99,
     maxContradictionRatio: 0.01,
@@ -51,6 +53,15 @@ export const PROVISIONAL_DELISTING_CONFIRMATION: DelistingConfirmation = Object.
     clockSkewMs: 15 * MINUTE,
     txtJsonSkewMs: 120 * MINUTE,
   }),
+});
+
+/// PROVISIONAL (owner, round 11): a day of the worst observed churn (0.10% per
+/// interval x 48) is under 5%, so 10% over 24 hours is twice that. Frozen only
+/// after ≥ 7 days of observation.
+export const PROVISIONAL_CUMULATIVE_LIMITS: CumulativeLimits = Object.freeze({
+  windowMs: 24 * 60 * MINUTE,
+  maxRemovalRatio: 0.1,
+  maxAdditionRatio: 0.1,
 });
 
 /// The source's JSON listing, reduced to what corroboration needs.
@@ -70,6 +81,7 @@ export type ObservationReason =
   | 'too_soon'
   | 'not_newer'
   | 'additional_mass_removal'
+  | 'additional_mass_addition'
   | 'refuted';
 
 export interface ObservationInput {
@@ -99,6 +111,25 @@ export interface ObservationAssessment {
 
 export function assessObservation(input: ObservationInput): ObservationAssessment {
   const persistingValues = input.suspected.filter((v) => !input.feed.has(v));
+  return judgeObservation(input, persistingValues, 'additional_mass_removal');
+}
+
+/// A suspected mass ADDITION (plan §4.7.3). The same rule with the direction
+/// reversed: the suspected additions PERSIST while they are still PRESENT in the
+/// feed, and the feed must not add a further mass of entries outside S.
+/// `otherRemovals` carries the additions outside S; `maxRemovalRatio` carries A.
+/// In the result, `persisting` counts suspected additions still present and
+/// `reappeared` counts those that have since vanished.
+export function assessAdditionObservation(input: ObservationInput): ObservationAssessment {
+  const persistingValues = input.suspected.filter((v) => input.feed.has(v));
+  return judgeObservation(input, persistingValues, 'additional_mass_addition');
+}
+
+function judgeObservation(
+  input: ObservationInput,
+  persistingValues: readonly string[],
+  massReason: 'additional_mass_removal' | 'additional_mass_addition',
+): ObservationAssessment {
   const persisting = persistingValues.length;
   const total = input.suspected.length;
   const persistenceRatio = total === 0 ? 0 : persisting / total;
@@ -109,7 +140,7 @@ export function assessObservation(input: ObservationInput): ObservationAssessmen
   if (input.seenShas.has(input.contentSha256)) return { reason: 'identical_content', ...base };
   if (total === 0 || persistenceRatio < input.config.minPersistenceRatio) return { reason: 'refuted', ...base };
   if (input.trustedEntryCount > 0 && input.otherRemovals / input.trustedEntryCount > input.maxRemovalRatio) {
-    return { reason: 'additional_mass_removal', ...base };
+    return { reason: massReason, ...base };
   }
   if (input.fetchedAt - input.lastCountedAt < input.config.minObservationIntervalMs) return { reason: 'too_soon', ...base };
   if (
@@ -195,6 +226,35 @@ const incomplete = (reason: CorroborationReason, counts: CorroborationCounts = E
   counts,
 });
 
+/// The timing rules every JSON corroboration shares, removals and additions
+/// alike. Returns the reason the snapshot cannot be used, or null if it can.
+/// The JSON must be dated, not from the future, published after the suspicion
+/// opened, fresh, not a frozen repeat, and fetched close to the TXT observation.
+export function snapshotTimingProblem(
+  json: CorroborationSnapshot,
+  input: {
+    readonly openedAt: number;
+    readonly observedAt: number;
+    readonly previousJsonSha: string | null;
+    readonly previousJsonPublishedAt: number | null;
+  },
+  t: CorroborationThresholds,
+): CorroborationReason | null {
+  if (json.publishedAt === null) return 'json_undated';
+  if (json.publishedAt > json.fetchedAt + t.clockSkewMs) return 'json_future_dated';
+  if (json.publishedAt <= input.openedAt) return 'json_predates_suspicion';
+  if (json.fetchedAt - json.publishedAt > t.maxJsonAgeMs) return 'json_stale';
+  if (
+    input.previousJsonSha !== null &&
+    json.contentSha256 === input.previousJsonSha &&
+    (input.previousJsonPublishedAt === null || json.publishedAt <= input.previousJsonPublishedAt)
+  ) {
+    return 'json_frozen';
+  }
+  if (Math.abs(json.fetchedAt - input.observedAt) > t.maxSnapshotGapMs) return 'json_not_contemporaneous';
+  return null;
+}
+
 /// Decides whether the JSON corroborates the TXT's removals. In order:
 ///  a) availability and TIMING (the JSON must be dated, not from the future,
 ///     published after the suspicion opened, fresh, not a frozen repeat, and
@@ -210,18 +270,8 @@ export function evaluateCorroboration(input: CorroborationInput): CorroborationR
   const json = input.json;
   if (json === null) return incomplete('json_unavailable');
   if (input.suspected.length === 0) return incomplete('nothing_to_corroborate');
-  if (json.publishedAt === null) return incomplete('json_undated');
-  if (json.publishedAt > json.fetchedAt + t.clockSkewMs) return incomplete('json_future_dated');
-  if (json.publishedAt <= input.openedAt) return incomplete('json_predates_suspicion');
-  if (json.fetchedAt - json.publishedAt > t.maxJsonAgeMs) return incomplete('json_stale');
-  if (
-    input.previousJsonSha !== null &&
-    json.contentSha256 === input.previousJsonSha &&
-    (input.previousJsonPublishedAt === null || json.publishedAt <= input.previousJsonPublishedAt)
-  ) {
-    return incomplete('json_frozen');
-  }
-  if (Math.abs(json.fetchedAt - input.observedAt) > t.maxSnapshotGapMs) return incomplete('json_not_contemporaneous');
+  const timing = snapshotTimingProblem(json, input, t);
+  if (timing !== null) return incomplete(timing);
 
   let explicitDelete = 0;
   let absent = 0;

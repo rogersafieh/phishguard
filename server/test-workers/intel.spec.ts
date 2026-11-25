@@ -48,11 +48,12 @@ const DESCRIPTOR: SourceDescriptor = {
   gates: {
     maxRemovalRatio: 0.3,
     maxAdditionRatio: 0.5,
-    confirmationsRequired: 2,
     maxParseErrorRatio: 0.1,
     minEntries: 1,
     maxNewHoldsPerGeneration: 5,
     delisting: { ...PROVISIONAL_DELISTING_CONFIRMATION, minObservationIntervalMs: 60_000 },
+    // Loose: the synthetic lists are tiny (the real values are provisional).
+    cumulative: { windowMs: 24 * 60 * 60_000, maxRemovalRatio: 0.9, maxAdditionRatio: 0.9 },
   },
 };
 const LICENCE: LicenceEntry = {

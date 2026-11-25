@@ -11,12 +11,13 @@ export interface ActivationGates {
   readonly maxRemovalRatio: number;
   /// A: additions above this share of the parent's entries → removals_only.
   readonly maxAdditionRatio: number;
-  /// K for a withheld MASS ADDITION: unchanged re-fetches that confirm it.
-  /// (A suspected mass DELISTING uses `delisting` below, not this.)
-  readonly confirmationsRequired: number;
-  /// How a suspected mass delisting is confirmed (plan §4.7.2). PROVISIONAL
-  /// values everywhere; production values wait for ≥ 7 days of observation.
+  /// How a suspected mass delisting OR mass addition is confirmed (plan
+  /// §4.7.2, §4.7.3). PROVISIONAL values everywhere; production values wait for
+  /// ≥ 7 days of observation.
   readonly delisting: DelistingConfirmation;
+  /// Several smaller changes in a row must not slip past R and A (owner, round
+  /// 11): the total applied over a rolling window is limited as well.
+  readonly cumulative: CumulativeLimits;
   /// ε: rejected entries above this share of all entries → failed.
   readonly maxParseErrorRatio: number;
   /// The entry-count floor; fewer entries → failed.
@@ -25,8 +26,22 @@ export interface ActivationGates {
   readonly maxNewHoldsPerGeneration: number;
 }
 
+/// The rolling-window limit (plan §4.7.3). Denominator: the size of the list at
+/// the START of the window (current size + removed in the window - added in it).
+/// Gross counts: an addition never offsets a removal. Generations that closed a
+/// confirmed suspicion are not counted (those changes were confirmed one by one).
+export interface CumulativeLimits {
+  readonly windowMs: number;
+  /// Removals applied in the window, plus this feed's, above this share of the
+  /// window-start list → a suspected mass delisting.
+  readonly maxRemovalRatio: number;
+  /// The same for additions → a suspected mass addition.
+  readonly maxAdditionRatio: number;
+}
+
 /// Persistence plus independent-format corroboration (owner, 2026-11-25,
-/// round 10). Every ratio below states its denominator in plan §4.7.2.
+/// round 10; extended to mass additions in round 11). Every ratio below states
+/// its denominator in plan §4.7.2 / §4.7.3.
 export interface DelistingConfirmation {
   /// K: counted observations in which the suspected removals persist.
   readonly observationsRequired: number;
@@ -39,6 +54,11 @@ export interface DelistingConfirmation {
   /// Above this share of the trusted list, a delisting is never confirmed
   /// automatically, whatever the corroboration says (shared-origin risk).
   readonly maxAutoConfirmRemovalRatio: number;
+  /// The same ceiling for a suspected mass ADDITION: above this share of the
+  /// trusted list it needs a recorded operator acceptance. A poisoned addition
+  /// makes legitimate domains look listed (false positives), and a fault
+  /// upstream of both formats corroborates itself.
+  readonly maxAutoConfirmAdditionRatio: number;
   readonly corroboration: CorroborationThresholds;
 }
 

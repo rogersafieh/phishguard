@@ -41,7 +41,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { MemoryAlertSink } from '../../src/intel/alerts.ts';
-import { PROVISIONAL_DELISTING_CONFIRMATION } from '../../src/intel/sync/delisting.ts';
+import { PROVISIONAL_CUMULATIVE_LIMITS, PROVISIONAL_DELISTING_CONFIRMATION } from '../../src/intel/sync/delisting.ts';
 import { importHmacKey, indicatorKey, type Keyring } from '../../src/intel/crypto/keyring.ts';
 import { checkHostname, type IntelCheckResult, type LookupSource } from '../../src/intel/lookup/check.ts';
 import {
@@ -121,12 +121,12 @@ export function evalDescriptor(id: string, fetchUrl: string | null): SourceDescr
     gates: {
       maxRemovalRatio: 0.3,
       maxAdditionRatio: 0.5,
-      confirmationsRequired: 2,
       maxParseErrorRatio: 0.1,
       minEntries: 1,
       maxNewHoldsPerGeneration: 50,
       // PROVISIONAL (owner, round 10); the run's own clock steps 30 minutes.
       delisting: PROVISIONAL_DELISTING_CONFIRMATION,
+      cumulative: PROVISIONAL_CUMULATIVE_LIMITS,
     },
   };
 }
@@ -755,7 +755,7 @@ export async function evaluate(options: EvalOptions): Promise<EvalReport> {
       now += STEP;
       const o = await sync(feedOf([...currentLines, ...syntheticHosts(20, 'pg-eval-kill')]), null);
       const c = await store.one<{ c: string }>('SELECT g.completeness AS c FROM control JOIN generations g ON g.gen_id = control.active_gen');
-      if (o.kind !== 'confirmation_counted' && o.kind !== 'delisting_observed' && c?.c === 'complete') break;
+      if (o.kind !== 'delisting_observed' && c?.c === 'complete') break;
     }
     faults.fetchesToRecoverFromTruncation = String(recoveries + 1);
   }

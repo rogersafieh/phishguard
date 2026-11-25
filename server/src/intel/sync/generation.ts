@@ -15,6 +15,7 @@ import type { IncompleteReason, GenerationKind } from '../types.ts';
 import type { SqlDatabase } from '../store/db.ts';
 import { FENCE } from '../store/schema.ts';
 import type { Lease } from './lease.ts';
+import type { WindowUsage } from './gates.ts';
 
 export interface ActiveGeneration {
   readonly genId: number;
@@ -24,7 +25,6 @@ export interface ActiveGeneration {
   readonly contentSha256: string;
   readonly sourcePublishedAt: number | null;
   readonly fetchedAt: number;
-  readonly confirmations: number;
   readonly entryCount: number;
 }
 
@@ -45,7 +45,6 @@ interface ControlRow {
   content_sha256: string | null;
   source_published_at: number | null;
   fetched_at: number | null;
-  confirmations: number | null;
   entry_count: number | null;
 }
 
@@ -55,7 +54,7 @@ export async function readControl(db: SqlDatabase): Promise<ControlState> {
     .prepare(
       `SELECT c.active_gen, c.key_version, c.rotation_to, g.kind, g.completeness,
               g.incomplete_reason, g.content_sha256, g.source_published_at, g.fetched_at,
-              g.confirmations, g.entry_count
+              g.entry_count
          FROM control c LEFT JOIN generations g ON g.gen_id = c.active_gen
         WHERE c.singleton = 1`,
     )
@@ -72,7 +71,6 @@ export async function readControl(db: SqlDatabase): Promise<ControlState> {
           contentSha256: row.content_sha256 ?? '',
           sourcePublishedAt: row.source_published_at,
           fetchedAt: row.fetched_at ?? 0,
-          confirmations: row.confirmations ?? 0,
           entryCount: row.entry_count ?? 0,
         };
   return { activeGen: row.active_gen, keyVersion: row.key_version, rotationTo: row.rotation_to, active };
@@ -299,18 +297,30 @@ export async function heartbeat(db: SqlDatabase, lease: Lease, nowMs: number): P
     .run();
 }
 
-export async function countConfirmation(
+/// What the rolling window has already applied (plan §4.7.3). Gross counts of
+/// the generations that actually changed the list (not a re-key, not a withheld
+/// one), excluding the very first load and any generation that closed a
+/// confirmed suspicion (those changes were confirmed one by one). `baseline` is
+/// the list as it stood at the window start.
+export async function windowUsage(
   db: SqlDatabase,
-  lease: Lease,
-  genId: number,
-): Promise<number> {
-  await db
-    .prepare(`UPDATE generations SET confirmations = confirmations + 1 WHERE gen_id = ? AND ${FENCE}`)
-    .bind(genId, lease.token, lease.fence)
-    .run();
+  parentGen: number,
+  visibleCount: number,
+  nowMs: number,
+  windowMs: number,
+): Promise<WindowUsage> {
   const row = await db
-    .prepare('SELECT confirmations FROM generations WHERE gen_id = ?')
-    .bind(genId)
-    .first<{ confirmations: number }>();
-  return row?.confirmations ?? 0;
+    .prepare(
+      `SELECT COALESCE(SUM(removed_count), 0) AS removed, COALESCE(SUM(added_count), 0) AS added
+         FROM generations
+        WHERE gen_id <= ? AND fetched_at >= ? AND parent_gen IS NOT NULL
+          AND kind IN ('full','removals_only') AND status IN ('active','superseded')
+          AND gen_id NOT IN (SELECT closed_gen FROM delisting_suspicions
+                              WHERE status = 'confirmed' AND closed_gen IS NOT NULL)`,
+    )
+    .bind(parentGen, nowMs - windowMs)
+    .first<{ removed: number; added: number }>();
+  const removed = row?.removed ?? 0;
+  const added = row?.added ?? 0;
+  return { removed, added, baseline: Math.max(1, visibleCount + removed - added) };
 }

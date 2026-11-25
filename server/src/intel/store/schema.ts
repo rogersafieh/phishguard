@@ -45,7 +45,6 @@ const STATEMENTS: readonly string[] = [
      added_count         INTEGER NOT NULL,
      removed_count       INTEGER NOT NULL,
      held_count          INTEGER NOT NULL,
-     confirmations       INTEGER NOT NULL DEFAULT 0,
      compacted           INTEGER NOT NULL DEFAULT 0,
      created_at          INTEGER NOT NULL,
      activated_at        INTEGER NULL,
@@ -133,6 +132,14 @@ const STATEMENTS: readonly string[] = [
      trusted_fetched_at      INTEGER NOT NULL,
      trusted_entry_count     INTEGER NOT NULL,
      suspected_count         INTEGER NOT NULL,
+     -- 'removal': a suspected mass delisting; 'addition': a suspected mass
+     -- addition (plan §4.7.3). The table keeps its name; one open at a time.
+     direction               TEXT NOT NULL DEFAULT 'removal' CHECK (direction IN ('removal','addition')),
+     trigger_kind            TEXT NOT NULL DEFAULT 'single_feed' CHECK (trigger_kind IN ('single_feed','cumulative')),
+     -- Changes already applied in the rolling window, and the list size at its
+     -- start: the denominator of the automatic-ceiling test (plan §4.7.3).
+     prior_changed           INTEGER NOT NULL DEFAULT 0,
+     window_baseline         INTEGER NOT NULL DEFAULT 1,
      status                  TEXT NOT NULL CHECK (status IN ('open','confirmed','refuted','superseded')),
      counted_observations    INTEGER NOT NULL DEFAULT 0,
      last_counted_at         INTEGER NOT NULL,
@@ -148,6 +155,7 @@ const STATEMENTS: readonly string[] = [
      closed_gen              INTEGER NULL,
      CHECK (accepted_at IS NULL OR (accepted_by IS NOT NULL AND accepted_reason IS NOT NULL))
    )`,
+  // The suspected entries of either direction (the name predates additions).
   `CREATE TABLE IF NOT EXISTS suspected_removals (
      suspicion_id   INTEGER NOT NULL REFERENCES delisting_suspicions(suspicion_id),
      display_value  TEXT NOT NULL,
