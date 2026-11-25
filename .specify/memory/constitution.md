@@ -1,6 +1,24 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.3.1 → v2.3.2 (PATCH)
+Date: 2026-11-25
+Status: clarification instructed by the project owner on 2026-11-25 (round 12,
+"Choose Reading 1").
+
+Change: Principle VIII now states what counts as the "PRD revision" it requires:
+an explicitly owner-approved PRD Amendment file (docs/PRD_AMENDMENT_NNN_*.md).
+This records the practice already followed for FR-23, FR-24 and FR-25. The
+consolidation of the PRD (T442) is NOT a precondition for a Spec Kit
+specification; it remains pending and remains required before academic
+submission. No obligation is added or removed and the envelope is unchanged, so
+this is PATCH. The ruling does not approve PRD Amendment 004 or the proposed
+v2.4.0 (specs/006-israeli-scam-intelligence/).
+Artefacts updated: specs/005-threat-intelligence/tasks.md (round 12), the milestone
+006 drafts (headers), approval-checkpoint.md.
+-->
+
+<!--
 Sync Impact Report — v2.3.0 → v2.3.1 (PATCH)
 Date: 2026-11-25
 Status: clarification instructed by the project owner on 2026-11-25 (round 9).
@@ -283,7 +301,11 @@ production-enablement gate (G9 in specs/005-threat-intelligence/tasks.md) is
 recorded by the project owner. It is not an MVP release gate, and its absence MUST
 NOT block an MVP release.
 Any request to add work outside this envelope requires an amendment to this constitution
-and a PRD revision before Spec Kit specs for it may be created.
+and a PRD revision before Spec Kit specs for it may be created. An explicitly
+owner-approved PRD Amendment file (docs/PRD_AMENDMENT_NNN_*.md) constitutes a PRD
+revision for the purposes of this principle; the consolidation of the PRD (T442)
+remains separately required before academic submission and does not gate Spec Kit
+specs.
 **Rationale:** The single-developer timeline (PRD §14, §15) only permits the Must slice
 to reach KPI quality. Visible-but-dead features mislead evaluators during the demo.
 
@@ -530,4 +552,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.3.1 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 clarification instructed 2026-11-25) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-25
+**Version**: 2.3.2 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-25
