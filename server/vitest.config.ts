@@ -36,6 +36,10 @@ export default defineConfig({
         // (tracked as a residual item in specs/003-url-verification/spec.md).
         compatibilityDate: '2026-08-22',
         compatibilityFlags: ['nodejs_compat'],
+        // Feature 005 (T532, plan A14): a LOCAL, in-memory D1 database for
+        // the intel store's integrity checks. Test-only; it is not in
+        // wrangler.toml and nothing is deployed.
+        d1Databases: ['INTEL_TEST_DB'],
       },
     }),
   ],

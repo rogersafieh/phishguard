@@ -1,0 +1,45 @@
+# Feature 005 — LOCAL-ONLY test Worker for intelligence lookups
+# (owner decision S-E, 2026-11-25). NEVER DEPLOYED.
+#
+#   npx wrangler dev -c staging/env/wrangler.toml --env-file staging/env/staging.env --local
+#
+# DEDICATED DIRECTORY (owner instruction, 2026-11-25). Wrangler looks for
+# .dev.vars NEXT TO THE CONFIG FILE, and an empty envFiles list does NOT stop
+# that lookup (wrangler 4.165.0: getVarsForDev tests !envFiles?.length). This
+# config therefore lives in its own directory, which holds no .dev.vars and
+# never will (test/intel/staging_isolation.test.ts), and the staging process
+# names one explicit, empty env file.
+#
+# - A separate script name; the production config is wrangler.toml.
+# - No routes, no workers.dev subdomain, and no account id.
+# - The entry point answers only requests addressed to localhost
+#   (staging/local_worker.ts), so even a mistaken deploy would serve nothing.
+# - D1 is LOCAL (persisted under .wrangler/, which is git-ignored). The
+#   database_id is a placeholder that matches no remote database.
+# - SYNTHETIC data only. The HMAC key below is a public, synthetic, local-only
+#   value. It must never be used for anything else.
+# test/intel/staging_local.test.ts enforces every line of this.
+
+name = "phishguard-intel-local"
+main = "../local_worker.ts"
+compatibility_date = "2026-08-22"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[dev]
+# Loopback ONLY (owner instruction, 2026-11-25): the HTTP host check in the
+# Worker is a second line, not the boundary. Wrangler's own default is
+# "localhost"; it's pinned here so it can't drift, and the inspector too.
+ip = "127.0.0.1"
+port = 8788
+inspector_ip = "127.0.0.1"
+inspector_port = 9239
+local_protocol = "http"
+
+[vars]
+INTEL_LOCAL_HMAC_KEY_HEX = "0101010101010101010101010101010101010101010101010101010101010101"
+
+[[d1_databases]]
+binding = "INTEL_LOCAL_DB"
+database_name = "intel-local"
+database_id = "00000000-0000-0000-0000-000000000000"
