@@ -36,6 +36,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // Feature 005 (D11): the vendored ada WHATWG URL parser, built from source
+    // for on-device hostname normalisation. See third_party/ada/README.md.
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 }
 
 kotlin {

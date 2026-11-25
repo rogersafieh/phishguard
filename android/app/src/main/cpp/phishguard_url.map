@@ -1,0 +1,16 @@
+/* Feature 005 (security review S27): export exactly the five C functions
+ * lib/data/intel/ada_host_parser.dart binds. Everything else — ada's C++ API,
+ * the rest of its C API, and the statically linked libc++ — stays local, as
+ * the NDK recommends for a shared library that links libc++ statically.
+ * test/unit/intel/contract_integrity_test.dart keeps this list and the Dart
+ * bindings identical. */
+{
+  global:
+    ada_parse;
+    ada_is_valid;
+    ada_get_hostname;
+    ada_get_host_type;
+    ada_free;
+  local:
+    *;
+};
