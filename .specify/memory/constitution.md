@@ -1,6 +1,35 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.3.2 → v2.4.0 (MINOR)
+Date: 2026-11-26
+Status: approved by the project owner on 2026-11-26 (round 13), subject to the
+corrections listed in specs/006-israeli-scam-intelligence/g-006-1-record.md,
+which are applied in this text.
+
+Motivation: PRD Amendment 004 (docs/PRD_AMENDMENT_004_israeli_scam_intelligence.md)
+adds FR-26, an on-device, deterministic check of pasted text against bundled,
+cited rules about published Israeli scam campaigns.
+
+Principles changed:
+ - V (Hebrew-First Design) — detection-language coverage (the languages of message
+   content a capability can examine) is distinguished from the interface
+   languages; Arabic content MAY be examined without adding Arabic to the
+   interface, with a stated coverage limit.
+ - VIII (MVP Scope Discipline) — FR-26 is a `Should`: it MAY be developed,
+   evaluated and tested, but MUST NOT be shipped or exposed in any user surface
+   until its release gate (G-006-5) is recorded. Not an MVP release gate.
+Sections added: "Scam-pattern intelligence (FR-26)" constraint with nine items
+(device only; two tiers with a reserved third; no score; cited and expiring rules;
+unavailable is not no-match; no persistence; no user data; ownership evidence;
+synthetic and dataset integrity).
+No principle is removed or inverted and FR-24 and FR-25 are untouched, so MINOR.
+Artefacts updated: PRD Amendment 004, specs/006-israeli-scam-intelligence/*.
+Gate G-006-1 recorded the same day; it permits local engine implementation and
+synthetic testing only. T442 (the consolidated PRD) remains pending.
+-->
+
+<!--
 Sync Impact Report — v2.3.1 → v2.3.2 (PATCH)
 Date: 2026-11-25
 Status: clarification instructed by the project owner on 2026-11-25 (round 12,
@@ -241,6 +270,12 @@ and NFR-09: contrast ≥ 4.5:1 for body text, tap targets ≥ 48×48 logical px,
 scaling without hiding controls, every interactive element labelled for TalkBack,
 risk level conveyed by word + icon, not colour alone. Input analysis MUST accept Hebrew,
 English, and mixed text; other languages MUST surface a clear limitation notice.
+**Detection-language coverage** (the languages of message content a capability can
+examine) is distinct from the **interface languages** (Hebrew primary, English
+secondary). A capability MAY examine Arabic content where its evidence covers Arabic,
+without adding Arabic to the interface; it MUST then state, in the interface languages,
+which content languages it examined and that its Arabic coverage is limited to what its
+sources document.
 **Rationale:** Target audience is Hebrew speakers with limited technical background
 (PRD §4). Poor RTL or accessibility handling makes the product unusable for exactly the
 users it was built for.
@@ -300,6 +335,11 @@ surface — including as an inactive button or a "coming soon" label — until i
 production-enablement gate (G9 in specs/005-threat-intelligence/tasks.md) is
 recorded by the project owner. It is not an MVP release gate, and its absence MUST
 NOT block an MVP release.
+FR-26 (on-device Israeli scam-pattern check, per PRD Amendment 004) is a `Should`: it
+MAY be developed, evaluated and tested, but MUST NOT be shipped or exposed in any user
+surface — including as an inactive button or a "coming soon" label — until its release
+gate (G-006-5 in specs/006-israeli-scam-intelligence/tasks.md) is recorded by the
+project owner. It is not an MVP release gate.
 Any request to add work outside this envelope requires an amendment to this constitution
 and a PRD revision before Spec Kit specs for it may be created. An explicitly
 owner-approved PRD Amendment file (docs/PRD_AMENDMENT_NNN_*.md) constitutes a PRD
@@ -442,6 +482,55 @@ fixed deadline.
   This constraint changes nothing on the FR-24 path. FR-25 is a separate
   endpoint, a separate consent and separate code; it MAY call the `src/url/`
   engine's pure functions, and the engine MUST NOT call it.
+- **Scam-pattern intelligence (FR-26).**
+  1. **On the device only.** The check MUST run locally on text the user placed in
+     the input field, on an explicit action, and MUST transmit nothing and use no
+     AI service. The rule set ships in the app bundle; changing it is an app
+     release. A downloadable rule set requires its own amendment.
+  2. **Tiers kept apart.** Findings MUST be recorded as `campaign_evidence` or
+     `documented_pattern`, and each MUST be worded only as strongly as its
+     evidence: `campaign_evidence` establishes correspondence with a documented
+     campaign artefact, not that the message is fraudulent. A further tier,
+     `similarity_observation`, is reserved: it MUST NOT be emitted or shown until
+     a later owner decision. FR-26 MUST NOT assert, in its own voice, that a
+     message, link or artefact is verified, confirmed, malicious, fraudulent or
+     safe. Accurate negations ("does not mean the message is safe") and attributed
+     descriptions of a source ("the source describes it as fraudulent") are
+     permitted.
+  3. **No score, no level, no combination.** FR-26 MUST NOT emit a risk level and
+     MUST NOT be combined with FR-24, FR-25 or the AI analysis into a score, level
+     or merged result.
+  4. **Cited, dated, expiring rules.** A tier A or B rule MUST cite a retrieved
+     primary source with its publication date, a recorded licence or reuse basis,
+     and a review-due date no more than 180 days after its review. A rule past its
+     review date MUST NOT be applied. A rule MUST NOT be written from a source
+     that could not be retrieved, and campaign details, channel scope or ownership
+     MUST NOT be inferred beyond what the source states. Generic urgency, a
+     payment request or the presence of a link is never documented campaign
+     evidence on its own.
+  5. **Absence is not safety, and unavailable is not "no match".** The empty
+     result MUST say that no documented pattern was found and that this does not
+     mean the message is safe, and MAY be produced only by a valid rule pack with
+     at least one applicable rule. An empty, invalid, unsupported or wholly
+     expired pack, or an unreliable clock, MUST produce an explicit unavailable
+     state; content the check cannot examine MUST produce an explicit coverage
+     limitation. An empty pack MUST NOT satisfy any effectiveness or release
+     criterion.
+  6. **No persistence of message content.** FR-26 MUST NOT store the message, a
+     matched excerpt or a finding; any later saving of findings requires masking
+     under Principle VI.
+  7. **No user or community data** in rules or evaluation without a separate
+     privacy assessment and owner approval.
+  8. **Ownership evidence.** A finding that a link's host does not belong to the
+     body a message claims to be from MUST be produced only from domain-ownership
+     and message-channel-scope evidence that the project owner has approved for
+     that body, with organisation-owned domains kept distinct from authorised
+     third-party message hosts. Provisional or unreviewed registry entries are not
+     evidence, and FR-26 MUST NOT keep a second registry of domains.
+  9. **Synthetic and evaluation integrity.** Synthetic rules MUST NEVER be
+     bundled as genuine campaign intelligence. Development, rule-admission and
+     final held-out evaluation datasets MUST be kept separate, and the final set
+     MUST NOT be used to tune rules.
 - **`/v1/check-url` MUST operate with no AI provider configured.** It MUST NOT
   require `ANTHROPIC_API_KEY`, MUST NOT call a provider, and MUST NOT reserve or
   settle AI-provider cost budget. A deployment missing every AI secret MUST still
@@ -552,4 +641,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.3.2 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-25
+**Version**: 2.4.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-25
