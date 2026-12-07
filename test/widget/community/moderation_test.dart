@@ -70,6 +70,9 @@ void main() {
     // Provenance is shown for each item.
     expect(find.textContaining(he.moderationOriginUserApprovedText), findsOneWidget);
     expect(find.textContaining(he.moderationOriginDeviceExtraction), findsWidgets);
+    // The removals are in words, never enum names.
+    expect(find.text(he.communityRemovalRow(he.communityCategoryLinkPath, 1)), findsOneWidget);
+    expect(find.textContaining('linkPath'), findsNothing);
     await expectAccessible(tester);
 
     // A review needs at least one reason.

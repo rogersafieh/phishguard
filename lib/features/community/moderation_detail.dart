@@ -15,6 +15,7 @@ import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/domain/community/campaigns.dart';
 import 'package:phishguard/domain/community/moderation.dart';
 import 'package:phishguard/domain/community/report.dart';
+import 'package:phishguard/domain/community/sensitive_info.dart';
 import 'package:phishguard/features/community/community_providers.dart';
 import 'package:phishguard/features/community/community_strings.dart';
 import 'package:phishguard/features/community/moderation_screen.dart';
@@ -134,7 +135,7 @@ class _Detail extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
-                    '${isoHour(decision.at)} · '
+                    '${bidiIsolateHost(isoHour(decision.at))} · '
                     '${_decisionText(l10n, decision)}',
                   ),
                 ),
@@ -275,6 +276,19 @@ class _Detail extends ConsumerWidget {
   }
 }
 
+/// The removals item (`category:count, ...`) in words.
+String _removalsText(AppLocalizations l10n, String value) => [
+  for (final part in value.split(', '))
+    if (part.contains(':'))
+      l10n.communityRemovalRow(
+        categoryName(
+          l10n,
+          SensitiveCategory.values.byName(part.split(':').first),
+        ),
+        int.parse(part.split(':').last),
+      ),
+].join(', ');
+
 class _ItemRow extends StatelessWidget {
   const _ItemRow({required this.item});
 
@@ -295,6 +309,7 @@ class _ItemRow extends StatelessWidget {
         ReceivedWindow.values.byName(item.value),
       ),
       ReportItemKind.indicator => bidiIsolateHost(item.value),
+      ReportItemKind.removals => _removalsText(l10n, item.value),
       _ => item.value,
     };
     final label = switch (item.kind) {
@@ -321,11 +336,13 @@ class _ItemRow extends StatelessWidget {
             textDirection: contentDirection(value, Directionality.of(context)),
           ),
           Text(
+            // Technical values are isolated so they keep their own order
+            // inside a right-to-left sentence.
             l10n.moderationProvenance(
               originText(l10n, p.origin),
-              p.method,
-              p.version,
-              isoHour(p.at),
+              bidiIsolateHost(p.method),
+              bidiIsolateHost(p.version),
+              bidiIsolateHost(isoHour(p.at)),
             ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
