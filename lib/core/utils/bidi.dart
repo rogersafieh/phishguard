@@ -41,6 +41,9 @@ final RegExp _hostPattern = RegExp(
 /// left to right.
 final String _lri = String.fromCharCode(0x2066);
 
+/// No-break space (U+00A0): keeps a placeholder's words on one line.
+final String _nbsp = String.fromCharCode(0x00A0);
+
 /// A bracketed token such as a redaction placeholder (`[ID number removed]`,
 /// `[מספר זהות הוסר]`). It may contain spaces but no bracket, line break or
 /// directional control.
@@ -66,12 +69,14 @@ const String _linkTrailing = '.,;:!?)}>\'"';
 ///   reads left to right, scheme first, with a removed path or query shown
 ///   where it was, at the link's end.
 /// - Each bracketed placeholder is wrapped in a first-strong isolate
-///   (FSI … PDI), so it stays one unit in its own language's direction.
+///   (FSI … PDI), so it stays one unit in its own language's direction, and
+///   its spaces are shown as no-break spaces, so a line never ends inside it.
 ///
 /// The result is for a read-only `Text` only. It MUST NOT be stored, sent,
 /// compared or put in an editable field: the evidence is [text], unchanged.
-/// Removing the four isolate controls (U+2066 to U+2069) from the result
-/// gives back [text] exactly when [text] had none of its own.
+/// Removing the four isolate controls (U+2066 to U+2069) from the result and
+/// turning its no-break spaces back into spaces gives back [text] exactly,
+/// when [text] had no isolate controls or no-break spaces of its own.
 String isolateForDisplay(String text) {
   if (text.isEmpty) {
     return text;
@@ -132,6 +137,9 @@ Match? _firstLinkStart(String text, int from) {
   return null;
 }
 
-/// Wraps each bracketed token in [segment] in a first-strong isolate.
-String _isolateTokens(String segment) =>
-    segment.replaceAllMapped(_bracketToken, (m) => '$_fsi${m[0]}$_pdi');
+/// Wraps each bracketed token in [segment] in a first-strong isolate, with
+/// no-break spaces in place of its spaces.
+String _isolateTokens(String segment) => segment.replaceAllMapped(
+      _bracketToken,
+      (m) => '$_fsi${m[0]!.replaceAll(' ', _nbsp)}$_pdi',
+    );

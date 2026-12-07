@@ -140,7 +140,7 @@ void main() {
     await tapScrolled(tester, find.byKey(const Key('report-submit')));
     final report = submitted(tester).single.report;
     expect(report.text, approved);
-    expect(report.toJson().toString(), isNot(contains(RegExp('[\u2066-\u2069]'))));
+    expect(report.toJson().toString(), isNot(contains(RegExp('[\u2066-\u2069\u00A0]'))));
   });
 
   testWidgets('a detail typed back in blocks continuing until removed',

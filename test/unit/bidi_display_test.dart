@@ -3,7 +3,8 @@
 
 // Feature 009, T900: presentation-only bidi isolation of links and redaction
 // placeholders in right-to-left text (NFR-14). The evidence never changes:
-// removing the isolates gives back the input exactly.
+// removing the isolates and restoring the placeholders' spaces gives back the
+// input exactly.
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +14,14 @@ final String lri = String.fromCharCode(0x2066);
 final String fsi = String.fromCharCode(0x2068);
 final String pdi = String.fromCharCode(0x2069);
 
-String strip(String s) => s.replaceAll(RegExp('[\u2066-\u2069]'), '');
+final String nbsp = String.fromCharCode(0x00A0);
+
+/// Undoes the display marks: the isolates, and the placeholders' no-break
+/// spaces.
+String strip(String s) => s.replaceAll(RegExp('[\u2066-\u2069]'), '').replaceAll(nbsp, ' ');
+
+/// [s] with its spaces shown as no-break spaces, as inside a placeholder.
+String nb(String s) => s.replaceAll(' ', nbsp);
 
 const sanitised = 'לתשלום: https://parcel-il.example/[נתיב קישור הוסר][פרטי קישור הוסרו] או התקשרו 050-0000123 [מספר זהות הוסר]';
 
@@ -35,7 +43,7 @@ void main() {
       final shown = isolateForDisplay(sanitised);
       expect(
         shown,
-        'לתשלום: ${lri}https://parcel-il.example/$fsi[נתיב קישור הוסר]$pdi$fsi[פרטי קישור הוסרו]$pdi$pdi או התקשרו 050-0000123 $fsi[מספר זהות הוסר]$pdi',
+        'לתשלום: ${lri}https://parcel-il.example/$fsi${nb('[נתיב קישור הוסר]')}$pdi$fsi${nb('[פרטי קישור הוסרו]')}$pdi$pdi או התקשרו 050-0000123 $fsi${nb('[מספר זהות הוסר]')}$pdi',
       );
     });
 
@@ -70,7 +78,7 @@ void main() {
     test('a placeholder after a space is not part of the link', () {
       expect(
         isolateForDisplay('https://a.example [קוד הוסר]'),
-        '${lri}https://a.example$pdi $fsi[קוד הוסר]$pdi',
+        '${lri}https://a.example$pdi $fsi${nb('[קוד הוסר]')}$pdi',
       );
     });
 
@@ -108,6 +116,36 @@ void main() {
       expect(leftOf(painter, path), lessThan(leftOf(painter, query)));
       // The Hebrew before the link stays to its right.
       expect(leftOf(painter, shown.indexOf('לתשלום')), greaterThan(leftOf(painter, query)));
+    });
+
+    test('at any width, a line never ends inside a placeholder', () {
+      final shown = isolateForDisplay(sanitised);
+      final placeholders = RegExp(r'\[[^\]]+\]').allMatches(shown).toList();
+      expect(placeholders, hasLength(3));
+      // The test font draws every glyph 1 em wide, so 200 px holds the
+      // longest placeholder (18 glyphs at 10 px) on one line.
+      var splitWithoutMarks = false;
+      for (var width = 200.0; width <= 1200; width += 10) {
+        for (final (text, mustHold) in [(shown, true), (sanitised, false)]) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: const TextStyle(fontSize: 10)),
+            textDirection: TextDirection.rtl,
+          )..layout(maxWidth: width);
+          for (final m in RegExp(r'\[[^\]]+\]').allMatches(text)) {
+            final tops = painter
+                .getBoxesForSelection(TextSelection(baseOffset: m.start, extentOffset: m.end))
+                .map((b) => b.top.round())
+                .toSet();
+            if (mustHold) {
+              expect(tops, hasLength(1), reason: 'width $width: ${m[0]}');
+            } else if (tops.length > 1) {
+              splitWithoutMarks = true;
+            }
+          }
+          painter.dispose();
+        }
+      }
+      expect(splitWithoutMarks, isTrue, reason: 'the widths tried do split a placeholder without the marks');
     });
   });
 }
