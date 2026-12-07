@@ -204,6 +204,13 @@ A structured plan for nine organizations, with an assessment of an Israel Police
 | 2026-11-26 | Israel National Cyber Directorate | E-mail to `119@cyber.gov.il` | Sent | None recorded | Not delivery confirmation, not a partnership, not API or data access |
 | 2026-11-26 | Highway 6 (Derech Eretz) | E-mail to `pniot@dec-op.com` | Sent | None recorded | Same; not approval of reuse under the site's personal-use terms |
 | — | Israel Post, Israel Police, Tax Authority, National Insurance, banks and card companies, IEC, telecom and delivery companies | — | **Pending; nothing sent** | — | — |
+| 2026-11-29 | Israel National Cyber Directorate | Reply (as reported by the owner) | — | **No dedicated databases or APIs exist for this request** | Not a reuse permission; no data or API |
+| 2026-12-01 | Highway 6 (Derech Eretz) | Reply (as reported by the owner) | — | **Declined internal data sharing**; directed us to public sources | Not a commercial reuse permission for its public site (personal-use terms still apply) |
+| 2026-12-07 | Bank of Israel | Follow-up (sent by the owner) | Sent | Permission **still pending** | Not approval |
+
+**Outcome (owner, 2026-12-07):** no response grants commercial reuse permission. The outreach and research cycle is
+**closed**: no further organizational outreach or research. External sources stay a parallel, non-blocking track;
+capabilities that need them are deferred without blocking the rest of the application.
 
 Content of the sent e-mails, as stated by the owner: they asked for relevant factual information, commercial reuse
 permission, anonymized evaluation examples and potential technical cooperation, and described **PhishGuard as a
