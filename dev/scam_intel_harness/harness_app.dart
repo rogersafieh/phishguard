@@ -108,10 +108,7 @@ class _HarnessScreenState extends State<HarnessScreen> {
       }
       _emptyError = false;
       // An explicit user action is the only trigger (FR-26-01).
-      _outcome = harnessEngine(
-        _options,
-        deviceClock: widget.clock,
-      ).check(text);
+      _outcome = harnessEngine(_options, deviceClock: widget.clock).check(text);
     });
     // On a phone the result starts below the button, out of sight: bring its
     // top into view, or nothing would seem to happen.
@@ -262,10 +259,7 @@ class _HarnessScreenState extends State<HarnessScreen> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _parserLine,
-                        key: const Key('host-parser-in-use'),
-                      ),
+                      Text(_parserLine, key: const Key('host-parser-in-use')),
                       Text(t.optHostParserNote),
                     ],
                   ),
@@ -428,9 +422,12 @@ class HarnessResultView extends StatelessWidget {
   };
 
   /// A matched feature in words. Structural features are a fixed set, so
-  /// they are worded; lexicon names and artefacts are shown as the rule
-  /// states them.
+  /// they are worded; a lexicon is shown by its display name, never its id;
+  /// an artefact (host, phone, phrase) is the published value itself.
   String _matchedValue(MatchedFeature m) {
+    if (m.kind == MatchedKind.lexicon) {
+      return strings.lexiconNames[m.label] ?? strings.lexiconUnnamed;
+    }
     if (m.kind != MatchedKind.structural) return m.label;
     for (final f in StructuralFeature.values) {
       if (f.code == m.label) {
@@ -576,7 +573,10 @@ class _FindingCard extends StatelessWidget {
                   : t.tierBExplain(publisher),
             ),
             if (f.campaign case final campaign?)
-              _KeyValue(label: t.campaignLabel, value: campaign),
+              _KeyValue(
+                label: t.campaignLabel,
+                value: t.campaignNames[campaign] ?? t.campaignUnnamed,
+              ),
             const SizedBox(height: 8),
             Text(t.matchedLabel, style: theme.textTheme.labelLarge),
             for (final m in f.matched)
@@ -650,10 +650,7 @@ class _StatusCard extends StatelessWidget {
               ),
             ),
             for (final l in lines)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(l),
-              ),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(l)),
           ],
         ),
       ),

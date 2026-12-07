@@ -299,6 +299,41 @@ void main() {
       }
     });
 
+    testWidgets('no internal identifier is shown: lexicons and campaigns are worded, rule ids hidden', (tester) async {
+      final pack = harnessPack();
+      final rules = (pack['rules']! as List).cast<Map<String, Object?>>();
+      final ids = <String>[
+        for (final l in (pack['lexicons']! as List).cast<Map<String, Object?>>()) l['name']! as String,
+        for (final r in rules)
+          if (r['campaign'] case final String c) c,
+        for (final r in rules) r['id']! as String,
+        'harness-src-1',
+      ];
+      for (final language in ['he', 'en']) {
+        final t = HarnessStrings.of(language);
+        // A fresh tree per language: the same tree keeps its state, and
+        // with it the language of the previous pass.
+        await tester.pumpWidget(const SizedBox());
+        for (final s in HarnessSample.values) {
+          await pumpHarness(tester, language: language);
+          await chooseSample(tester, s);
+          await check(tester);
+          final shown = [
+            for (final w in tester.widgetList<Text>(find.byType(Text))) w.data ?? w.textSpan?.toPlainText() ?? '',
+          ].join('\n');
+          for (final id in ids) {
+            expect(shown, isNot(contains(id)), reason: '$language ${s.name}: "$id" shown');
+          }
+          if (s == HarnessSample.tierBHebrew) {
+            expect(shown, contains(t.lexiconNames['syn_pay_demand']));
+          }
+          if (s == HarnessSample.tierA) {
+            expect(shown, contains(t.campaignNames['synthetic-parcel-campaign']));
+          }
+        }
+      }
+    });
+
     testWidgets('200% text scaling lays out every state without overflow', (tester) async {
       for (final language in ['he', 'en']) {
         for (final s in HarnessSample.values) {
