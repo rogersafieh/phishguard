@@ -1,6 +1,35 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.5.0 → v2.6.0 (MINOR)
+Date: 2026-12-07
+Status: follows from the project owner's instruction of 2026-12-07, which
+authorises PRD Amendment 006 (FR-28, FR-29) for local development and
+synthetic testing only. Real community data collection, external submission,
+hosted storage and production deployment are NOT authorised (gate G-008-R).
+
+Motivation: PRD Amendment 006 (docs/PRD_AMENDMENT_006_community_reports.md)
+adds FR-28, a voluntary, sanitised, consented community scam report with a
+local development-only moderation workflow; and FR-29, the choice of interface
+language between the two interface languages Principle V already names.
+
+Principles changed:
+ - II (Privacy First): a community report is named as an explicit user action
+   with its own consent per report; automatic or background reporting is
+   forbidden.
+ - VIII (MVP Scope Discipline): FR-29 is a `Should` inside the MVP envelope
+   (it MAY ship). FR-28 is a `Should` that MAY be developed and tested, and
+   MAY be compiled into development builds behind a development flag that
+   release builds ignore; it MUST NOT be shipped or exposed in any release
+   build or user surface until G-008-R is recorded. Not an MVP release gate.
+Sections added: "Community scam reports (FR-28)" constraint (eleven items).
+Storage constraint: the FR-29 language code is the only new persisted value.
+No principle is removed, inverted or weakened; FR-25, FR-26 and their gates are
+untouched. MINOR.
+Artefacts: PRD Amendment 006; specs/008-community-reports/*.
+-->
+
+<!--
 Sync Impact Report — v2.4.0 → v2.5.0 (MINOR)
 Date: 2026-12-07
 Status: follows from the project owner's authorisation of PRD Amendment 005
@@ -230,7 +259,10 @@ authorize a different text. Before any image
 or text leaves the device the user MUST see exactly what will be sent and to which service,
 and MUST actively confirm (consent is never pre-ticked, cached across sessions, or implied
 by a previous confirmation). Cancelling MUST return to editable input without transmission.
-OCR upload and analysis upload are two separate consent gates (FR-04). Settings MUST let
+OCR upload and analysis upload are two separate consent gates (FR-04). A community
+scam report (FR-28) is likewise an explicit user action with its own consent: one
+report, one confirmation, after the user has seen the sanitised report. Reporting MUST
+NEVER be automatic, triggered by a check, or collected in the background. Settings MUST let
 the user disable history saving and delete all local reports (FR-17, S06).
 **Rationale:** The PRD positions the product as "proactive checking the user controls"
 (§2, §4). Any silent transmission or background reading breaks the trust contract that
@@ -366,6 +398,15 @@ MVP envelope: it MAY be implemented and shipped. It presents only checks that ar
 themselves released (today FR-02 and FR-24), each in its own section with its
 provenance and limitations, and MUST NOT combine them into a single score, level or
 verdict. Its absence MUST NOT block an MVP release.
+FR-29 (interface language choice, per PRD Amendment 006) is a `Should` inside the MVP
+envelope: it MAY be implemented and shipped. Hebrew remains the default.
+FR-28 (community scam reports, per PRD Amendment 006) is a `Should`: it MAY be
+developed, evaluated and tested, and its flow MAY be compiled into development builds
+behind a development flag that a release build ignores. It MUST NOT be shipped or
+exposed in any release build or user surface, including as an inactive button or a
+"coming soon" label, until its release gate (G-008-R in
+specs/008-community-reports/tasks.md) is recorded by the project owner. It is not an
+MVP release gate.
 Any request to add work outside this envelope requires an amendment to this constitution
 and a PRD revision before Spec Kit specs for it may be created. An explicitly
 owner-approved PRD Amendment file (docs/PRD_AMENDMENT_NNN_*.md) constitutes a PRD
@@ -557,6 +598,48 @@ fixed deadline.
      bundled as genuine campaign intelligence. Development, rule-admission and
      final held-out evaluation datasets MUST be kept separate, and the final set
      MUST NOT be used to tune rules.
+- **Community scam reports (FR-28).**
+  1. **Voluntary.** A report starts only from the user's explicit choice to report a
+     text they placed in the app. No automatic, background or check-triggered
+     reporting; declining changes nothing else.
+  2. **Removal on the device first.** A deterministic on-device detector, with no AI
+     and no network, removes personal details before any preview. IDs, payment cards,
+     bank accounts and IBANs, one-time codes, greeting names, vehicle plates and a
+     link's query, fragment and user information are always removed. Phone numbers,
+     e-mail addresses and a link's path are removed by default, and the user MAY keep
+     one only by stating it belongs to the sender. No document may claim the detector
+     finds everything.
+  3. **Review, edit, then one consent.** The user sees and may edit the exact report.
+     The final text is scanned again, and an unresolved item blocks submission. The
+     confirmation names the destination and is never pre-ticked, cached or reused.
+  4. **No transmission and no persistence in this phase.** The only destination is an
+     in-memory development queue, present only in development builds with the
+     development flag set, and cleared when the process ends. No code path may send a
+     report off the device, and no report may be written to storage. Adding a network
+     destination or storage requires G-008-R.
+  5. **Minimal record.** A report MUST NOT contain the original text, a removed value,
+     the install token, a device identifier, location, contacts or an exact time. Every
+     item records its origin (user statement, approved text, on-device extraction,
+     reviewer, published source), method and version.
+  6. **Tiers.** Every report is an `unverifiedCommunityReport`. `reviewedEvidence`
+     requires a recorded reviewer decision with reasons and a clean residual check.
+     `verifiedIntelligence` additionally requires a cited authoritative published source
+     and a second, different reviewer. Counts of reports, reporters or duplicates MUST
+     NEVER raise a tier. Tiers are shown by word and icon, never colour alone.
+  7. **Campaign counts are not scores.** Duplicates from one reporter count once. A
+     campaign's size is the number of distinct reporters per tier and MUST NOT be
+     turned into a score, level or verdict.
+  8. **Abuse.** Submissions are rate-limited per reporter, need content left after
+     sanitisation, and a report naming a high-impact domain is held for human review.
+     No domain is exempted because it is official.
+  9. **Not evidence elsewhere.** Community reports MUST NOT appear in, or be combined
+     with, the FR-02, FR-24, FR-25, FR-26 or FR-27 results, and MUST NOT feed FR-26
+     rules (FR-26 clause 7).
+  10. **Synthetic only.** Development and tests use synthetic reports only, labelled
+     synthetic everywhere they appear, with reserved domains and fabricated numbers.
+  11. **Pseudonymous reporter.** Abuse controls MAY use a random reporter pseudonym that
+     is not the install token, is never derived from it, and lives only in memory in
+     this phase.
 - **`/v1/check-url` MUST operate with no AI provider configured.** It MUST NOT
   require `ANTHROPIC_API_KEY`, MUST NOT call a provider, and MUST NOT reserve or
   settle AI-provider cost budget. A deployment missing every AI secret MUST still
@@ -566,7 +649,9 @@ fixed deadline.
   `{ riskLevel, findings[], summary, actions, limitations, modelVersion, policyVersion }`.
   Any other shape is a failure, not a report.
 - **Storage.** Encrypted SQLite (or equivalent), app-private, excluded from backup,
-  30-day retention, no source content persisted.
+  30-day retention, no source content persisted. The FR-29 interface-language code
+  (`he` or `en`) MAY be kept in the app's private preferences; it is the only
+  persisted setting FR-29 adds and carries no content.
 - **Secrets.** Provider API keys live only in the server's secrets manager. Dev keys
   MUST NOT be committed; `.env` and equivalents MUST be gitignored. No hard-coded
   endpoints that bypass the proxy.
@@ -667,4 +752,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.5.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-07
+**Version**: 2.6.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07; 2.6.0 follows Amendment 006, authorised 2026-12-07 for local development only) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-07
