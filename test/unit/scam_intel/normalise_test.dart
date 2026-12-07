@@ -98,6 +98,18 @@ void main() {
       // Dashes and quotes.
       ('dashes', 'a\u2010b\u2013c\u2014d\u2212e', 'a-b-c-d-e'),
       ('curly quotes', '\u2018a\u2019 \u201Cb\u201D', '\'a\' "b"'),
+      // T651: standard NFKC and full case folding cover what the former
+      // subset did not.
+      ('superscript and circled digits', '\u00B2\u2460', '21'),
+      ('arabic presentation forms a', '\uFB8E\uFDF2', '\u06A9\u0627\u0644\u0644\u0647'),
+      ('hebrew presentation forms decompose, points removed', '\uFB2E\uFB4B\uFB1D', '\u05D0\u05D5\u05D9'),
+      ('composed and decomposed latin are equal', 'cafe\u0301', 'caf\u00E9'),
+      ('composed and decomposed arabic are equal', '\u0627\u0653', '\u0627'),
+      ('hangul jamo compose', '\u1100\u1161', '\uAC00'),
+      ('sharp s and final sigma fold', 'STRA\u1E9EE \u03A3\u03BF\u03C2', 'strasse \u03C3\u03BF\u03C3'),
+      ('dotted capital i', '\u0130STANBUL', 'istanbul'),
+      ('kelvin and ohm signs', '\u212A\u2126', 'k\u03C9'),
+      ('isolated tashkeel forms are removed like tashkeel', '\u062F\uFE76\u0641\uFE70', '\u062F\u0641'),
     ];
     for (final (name, input, expected) in cases) {
       test(name, () => expect(n(input), expected));

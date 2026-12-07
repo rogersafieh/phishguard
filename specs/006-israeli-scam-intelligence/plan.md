@@ -43,15 +43,16 @@ the analysis **incomplete** (§5).
 
 Applied to a **copy** for matching; the displayed text is never altered (NFR-14).
 
-**Temporary subset, release blocker (owner, round 14).** The draft said "Unicode
-NFKC". Dart has no built-in normaliser, so the pipeline implements **a documented
-subset of NFKC compatibility folding** (steps 1 to 3), pinned by a golden test. The
-owner accepted this **temporarily, for synthetic engine development only**, and
-**requires standards-compliant Unicode normalisation before release**: an
-established, licensed implementation, or tables reproducibly generated from the
-Unicode Character Database, **not handwritten mappings** (task T651; a precondition
-of G-006-5, and of evaluating any genuine rule at G-006-3). Until then the subset
-is a stated limitation: characters outside the listed ranges are not folded.
+**Standard normalisation (T651, done 2026-12-07).** The round 14 subset is replaced by
+**standard Unicode NFKC and full case folding**, implemented over tables **generated from
+the Unicode Character Database** (version recorded in the generated file; currently
+15.0.0, via CPython's `unicodedata`) by `tool/scam_intel/generate_unicode_tables.py`.
+No mapping is handwritten; `--check` proves the committed tables are the generator's
+output, and conformance is tested against CPython's independent normaliser. The Unicode
+data is under the Unicode License V3 (`lib/domain/scam_intel/LICENSE-UNICODE.txt`; to
+be carried into the app's licence notices if the capability ever ships). Steps 2 to 7
+below are this project's own **listed rules**, applied around NFKC; they are not
+normalisation mappings.
 
 **Two pipelines, kept apart (owner, round 14).** The folding below is for
 **natural language** (phrases, lexicons, amounts, language detection) only.
@@ -65,12 +66,12 @@ character does not match). Cross-script confusables are never part of exact matc
 any lookalike **observation** would be a separate, non-matching signal (FR-24's
 domain).
 
-1. **Compatibility folding (subset):** fullwidth and halfwidth ASCII forms
-   (U+FF01 to U+FF5E), Latin ligatures (U+FB00 to U+FB06), mathematical
-   alphanumerics (U+1D400 to U+1D7FF) to ASCII, Hebrew presentation forms
-   (U+FB1D to U+FB4F) and Arabic presentation forms B (U+FE70 to U+FEFC) and the
-   Allah ligature (U+FDF2) to their base letters, compatibility spaces
-   (U+00A0, U+1680, U+2000 to U+200A, U+202F, U+205F, U+3000) to a space.
+1. **Compatibility folding: standard NFKC** (generated tables), applied after step 2
+   so an invisible character can neither block composition nor split a word. Unicode
+   whitespace (including U+1680, U+0085, U+2028, U+2029, which NFKC keeps) is folded
+   to a space before it. The spacing tashkeel forms (U+FE70 to U+FE7F) are removed
+   with the tashkeel (step 5) before NFKC, which would otherwise turn each into a
+   space and a mark.
 2. **Remove format and invisible characters:** bidi controls (U+061C, U+200E,
    U+200F, U+202A to U+202E, U+2066 to U+2069), zero-width and joiners
    (U+200B to U+200D, U+2060, U+FEFF), soft hyphen (U+00AD), combining grapheme
@@ -88,7 +89,9 @@ domain).
    U+064A). Ta marbuta is **not** folded (it changes meaning).
 6. **Digits:** Arabic-Indic (U+0660 to U+0669) and Extended Arabic-Indic
    (U+06F0 to U+06F9) to ASCII digits.
-7. **Case-fold** Latin and **collapse** whitespace runs to one space.
+7. **Full Unicode case folding** (generated from the UCD), then NFKC again so the
+   result is closed under normalisation; a U+0307 that composes with nothing (from a
+   dotted capital I) is removed. **Collapse** whitespace runs to one space.
 8. **No cross-script confusable folding.** Lookalike detection is FR-24's job
    (FR-26-11). A homoglyph inside a phrase therefore defeats a phrase rule; this is
    a documented limitation, not a silent one.
@@ -232,7 +235,7 @@ is measured.
 | Evasion by rewording | Rules target the documented demand, not incidental wording; recall reported, not promised |
 | Inaccessible official pages | No rule without a retrieved source; manual retrieval by the owner (approved) |
 | Arabic sparsity | Coverage stated; language-neutral artefacts first |
-| Subset normalisation misses a character | Documented subset, golden test, explicit non-goals (step 8); **standards-compliant normalisation required before release (T651)** |
+| Normalisation misses a character | Standard NFKC and case folding from generated UCD tables (T651), conformance-tested; golden test of the project's own steps; explicit non-goals (step 8) |
 | A rolled-back clock revives an expired rule | Floors, in-process high-water mark, 180-day cap; **residual risk documented (§5a)** |
 | A checksum read as proof of origin | Documented as integrity only; authenticity rests on the signed app build |
 | Solo maintenance | At most 8 campaigns first; expiry makes neglect visible |
