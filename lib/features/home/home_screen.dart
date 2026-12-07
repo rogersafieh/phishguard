@@ -6,9 +6,12 @@
 /// network.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
+import 'package:phishguard/features/community/community_dev_flag.dart';
 import 'package:phishguard/features/home/home_controller.dart';
 import 'package:phishguard/features/settings/language_picker.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
@@ -23,6 +26,9 @@ class HomeScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final savedReports = ref.watch(homeControllerProvider);
+    // FR-28: development builds only, and only when enabled (Feature 008).
+    final communityDev =
+        !kReleaseMode && ref.watch(communityReportsEnabledProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -76,6 +82,28 @@ class HomeScreen extends ConsumerWidget {
                 children: const <Widget>[SizedBox.shrink()],
               ),
               AppNotice(message: l10n.homeNoGuaranteeNotice),
+              if (communityDev) ...<Widget>[
+                const SizedBox(height: 16),
+                AppSection(
+                  heading: l10n.communityDevSectionTitle,
+                  trailingNotice: l10n.communityDevNotice,
+                  children: <Widget>[
+                    AppSecondaryButton(
+                      key: const Key('community-dev-entry'),
+                      label: l10n.communityReportEntry,
+                      icon: Icons.campaign_outlined,
+                      onPressed: () => context.push('/community/report'),
+                    ),
+                    const SizedBox(height: 8),
+                    AppSecondaryButton(
+                      key: const Key('community-dev-moderation'),
+                      label: l10n.communityModerationEntry,
+                      icon: Icons.fact_check_outlined,
+                      onPressed: () => context.push('/community/moderation'),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

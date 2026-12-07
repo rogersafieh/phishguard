@@ -7,9 +7,14 @@
 /// forgets to request direction still lays out correctly.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phishguard/features/community/community_dev_flag.dart';
+import 'package:phishguard/features/community/moderation_detail.dart';
+import 'package:phishguard/features/community/moderation_screen.dart';
+import 'package:phishguard/features/community/report_scam_screen.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
 import 'package:phishguard/features/home/home_screen.dart';
@@ -87,7 +92,16 @@ class PhishGuardApp extends ConsumerWidget {
 ///
 /// A factory rather than a single global so each test gets a router with its
 /// own navigation history, starting at [initialLocation].
-GoRouter createAppRouter({String initialLocation = '/home'}) => GoRouter(
+///
+/// [communityReports] adds the FR-28 development routes (`/community/...`).
+/// It defaults to [kCommunityReportsDev] and is ANDed with `!kReleaseMode`,
+/// so a release build never has them, whatever a caller passes (constitution
+/// v2.6.0, FR-28 clause 1).
+GoRouter createAppRouter({
+  String initialLocation = '/home',
+  bool communityReports = kCommunityReportsDev,
+}) =>
+    GoRouter(
       initialLocation: initialLocation,
       routes: <RouteBase>[
         GoRoute(
@@ -150,6 +164,23 @@ GoRouter createAppRouter({String initialLocation = '/home'}) => GoRouter(
             subject: state.extra is String ? state.extra! as String : '',
           ),
         ),
+        // FR-28, development builds only (Feature 008). In memory, never sent.
+        if (communityReports && !kReleaseMode) ...<RouteBase>[
+          GoRoute(
+            path: '/community/report',
+            builder: (context, state) => const ReportScamScreen(),
+          ),
+          GoRoute(
+            path: '/community/moderation',
+            builder: (context, state) => const ModerationScreen(),
+          ),
+          GoRoute(
+            path: '/community/moderation/report',
+            builder: (context, state) => ModerationDetailScreen(
+              reportId: state.extra is String ? state.extra! as String : '',
+            ),
+          ),
+        ],
       ],
     );
 
