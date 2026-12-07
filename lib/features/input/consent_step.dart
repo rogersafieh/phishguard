@@ -19,6 +19,10 @@
 ///    transmits nothing (FR-003).
 ///  - **Offline blocks confirmation** with a plain Hebrew explanation; nothing
 ///    is queued and nothing is auto-sent when the network returns (FR-015).
+///  - **Opened from the evidence summary** (`/consent?returnTo=evidence`,
+///    FR-27-06) it is the same gate with the same guarantees; only the exit
+///    differs: after starting the analysis it returns to the summary with an
+///    [AiRunStarted] record instead of opening the report.
 library;
 
 import 'dart:async';
@@ -31,13 +35,19 @@ import 'package:phishguard/data/connectivity/online_status.dart';
 import 'package:phishguard/domain/analysis/analysis_service.dart';
 import 'package:phishguard/domain/analysis/consent_decision.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
+import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/input/input_controller.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
 /// The consent / preview step.
 class ConsentStep extends ConsumerStatefulWidget {
-  /// Creates the [ConsentStep].
-  const ConsentStep({super.key});
+  /// Creates the [ConsentStep]. [returnToEvidence] is set when the evidence
+  /// summary opened it.
+  const ConsentStep({this.returnToEvidence = false, super.key});
+
+  /// Return to the evidence summary after starting, instead of opening the
+  /// report (FR-27-06).
+  final bool returnToEvidence;
 
   @override
   ConsumerState<ConsentStep> createState() => _ConsentStepState();
@@ -190,6 +200,12 @@ class _ConsentStepState extends ConsumerState<ConsentStep> {
     // Not awaited: the report screen renders the pending state and owns the
     // outcome. `start` never throws — it maps failures into the state machine.
     unawaited(ref.read(analysisServiceProvider.notifier).start(decision));
+    if (widget.returnToEvidence) {
+      context.pop(
+        AiRunStarted(requestId: decision.requestId, sentText: snapshot),
+      );
+      return;
+    }
     unawaited(context.push('/report'));
   }
 }

@@ -26,6 +26,8 @@
 ///    screen.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +36,7 @@ import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/domain/urlcheck/url_check_result.dart';
 import 'package:phishguard/domain/urlcheck/url_check_service.dart';
+import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/linkcheck/evidence_strings.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
@@ -157,6 +160,28 @@ class _FindingsView extends ConsumerWidget {
 
           _CheckedAt(checkedAt: result.checkedAt),
           const SizedBox(height: 16),
+
+          // FR-27: every check on this text in one place, each in its own
+          // section. Opening it sends nothing.
+          AppSecondaryButton(
+            key: const Key('evidence-open'),
+            label: l10n.evidenceOpenAction,
+            icon: Icons.fact_check_outlined,
+            onPressed: () {
+              final attempt = ref.read(urlCheckServiceProvider);
+              unawaited(
+                context.push(
+                  '/evidence',
+                  extra: EvidenceOpening(
+                    subject: attempt.text ?? '',
+                    linkRequestId: attempt.requestId,
+                    linkSentWholeText: true,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
 
           AppPrimaryButton(
             label: l10n.linkResultNewCheckAction,

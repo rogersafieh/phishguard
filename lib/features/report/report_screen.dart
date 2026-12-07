@@ -23,11 +23,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/errors/app_error.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/core/utils/redact.dart';
+import 'package:phishguard/domain/analysis/analysis_service.dart';
 import 'package:phishguard/domain/analysis/risk_report.dart';
+import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/input/input_controller.dart';
 import 'package:phishguard/features/report/post_exposure_sheet.dart';
 import 'package:phishguard/features/report/report_controller.dart';
@@ -196,6 +199,16 @@ class _ReportView extends ConsumerWidget {
 
           _AnalyzedAt(analyzedAt: report.analyzedAt),
           const SizedBox(height: 16),
+
+          // FR-27: every check on this text in one place. Opening it sends
+          // nothing; the link check is offered there with its own consent.
+          AppSecondaryButton(
+            key: const Key('evidence-open'),
+            label: l10n.evidenceOpenAction,
+            icon: Icons.fact_check_outlined,
+            onPressed: () => _openEvidence(ref, context),
+          ),
+          const SizedBox(height: 12),
 
           AppSecondaryButton(
             label: l10n.reportViewTextAction,
@@ -411,6 +424,16 @@ class _FailureView extends ConsumerWidget {
             onPressed: () => retryAnalysis(ref, context),
           ),
           const SizedBox(height: 12),
+          // FR-27: the summary states why the AI analysis is unavailable, and
+          // offers the checks that can still run (such as the link check on
+          // a server with no AI key), each with its own consent.
+          AppSecondaryButton(
+            key: const Key('evidence-open'),
+            label: l10n.evidenceOpenAction,
+            icon: Icons.fact_check_outlined,
+            onPressed: () => _openEvidence(ref, context),
+          ),
+          const SizedBox(height: 12),
           AppSecondaryButton(
             label: l10n.failureEditAction,
             icon: Icons.edit_outlined,
@@ -515,6 +538,18 @@ class _AbsentView extends ConsumerWidget {
     );
   }
 }
+
+/// FR-27: opens "What the checks found" for the analysed text. Opening it
+/// sends nothing.
+void _openEvidence(WidgetRef ref, BuildContext context) => unawaited(
+      context.push(
+        '/evidence',
+        extra: EvidenceOpening(
+          subject: ref.read(inputControllerProvider).text,
+          aiRequestId: ref.read(analysisServiceProvider).requestId,
+        ),
+      ),
+    );
 
 /// Leaves the flow and drops the suspicious text from memory, so it does not
 /// linger behind a screen that no longer shows it (Constitution VI).

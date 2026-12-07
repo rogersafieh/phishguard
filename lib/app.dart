@@ -7,6 +7,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
+import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
 import 'package:phishguard/features/home/home_screen.dart';
 import 'package:phishguard/features/input/consent_step.dart';
 import 'package:phishguard/features/input/input_screen.dart';
@@ -96,7 +98,10 @@ GoRouter createAppRouter({String initialLocation = '/home'}) => GoRouter(
             ),
             GoRoute(
               path: '/consent',
-              builder: (context, state) => const ConsentStep(),
+              builder: (context, state) => ConsentStep(
+                returnToEvidence:
+                    state.uri.queryParameters['returnTo'] == 'evidence',
+              ),
             ),
           ],
         ),
@@ -122,6 +127,23 @@ GoRouter createAppRouter({String initialLocation = '/home'}) => GoRouter(
         GoRoute(
           path: '/link/result',
           builder: (context, state) => const LinkResultScreen(),
+        ),
+        // FR-27: "What the checks found". Outside the compose shells, like
+        // the result screens it is opened from. Its state lives in the screen
+        // (research R1), so the route only carries what it is about.
+        GoRoute(
+          path: '/evidence',
+          builder: (context, state) => EvidenceSummaryScreen(
+            opening: state.extra is EvidenceOpening
+                ? state.extra! as EvidenceOpening
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: '/evidence/link-consent',
+          builder: (context, state) => LinkRunConsentScreen(
+            subject: state.extra is String ? state.extra! as String : '',
+          ),
         ),
       ],
     );
