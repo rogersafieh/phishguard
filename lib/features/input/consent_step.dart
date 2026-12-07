@@ -31,6 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
+import 'package:phishguard/core/ui/content_direction.dart';
 import 'package:phishguard/data/connectivity/online_status.dart';
 import 'package:phishguard/domain/analysis/analysis_service.dart';
 import 'package:phishguard/domain/analysis/consent_decision.dart';
@@ -116,7 +117,10 @@ class _ConsentStepState extends ConsumerState<ConsentStep> {
                 controller: _textController,
                 onChanged:
                     ref.read(inputControllerProvider.notifier).onTextChanged,
-                textDirection: TextDirection.rtl,
+                textDirection: contentDirection(
+                  message.text,
+                  Directionality.of(context),
+                ),
                 maxLines: 12,
                 minLines: 4,
                 keyboardType: TextInputType.multiline,

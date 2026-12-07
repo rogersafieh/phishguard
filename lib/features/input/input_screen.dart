@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
+import 'package:phishguard/core/ui/content_direction.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
 import 'package:phishguard/features/input/input_controller.dart';
 import 'package:phishguard/features/sharing/shared_text_origin.dart';
@@ -87,7 +88,12 @@ class _InputScreenState extends ConsumerState<InputScreen> {
                   controller: _textController,
                   onChanged:
                       ref.read(inputControllerProvider.notifier).onTextChanged,
-                  textDirection: TextDirection.rtl,
+                  // NFR-14, FR-29: the message keeps its own direction; an
+                  // empty field follows the interface.
+                  textDirection: contentDirection(
+                    message.text,
+                    Directionality.of(context),
+                  ),
                   maxLines: null,
                   expands: true,
                   keyboardType: TextInputType.multiline,

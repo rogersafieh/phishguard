@@ -511,5 +511,22 @@
   "evidenceNotSavedNotice": "הסיכום הזה אינו נשמר. הוא נמחק כשיוצאים ממנו.",
   "@evidenceNotSavedNotice": {"description": "FR-27-12."},
   "evidenceAbsentBody": "אין מה להציג. התחילו בדיקה חדשה ממסך הבית.",
-  "@evidenceAbsentBody": {"description": "FR-27 summary opened without a text."}
+  "@evidenceAbsentBody": {"description": "FR-27 summary opened without a text."},
+
+  "languageButtonLabel": "שפה · Language",
+  "@languageButtonLabel": {"description": "FR-29 app-bar button. Names the setting in both languages so it can be found from either."},
+  "languageSheetTitle": "שפת הממשק",
+  "@languageSheetTitle": {"description": "FR-29 picker title."},
+  "languageSheetBody": "עברית היא ברירת המחדל. הבחירה נשמרת במכשיר הזה בלבד, ונשמר רק קוד השפה. שום תוכן של הודעה לא נשמר.",
+  "@languageSheetBody": {"description": "FR-29 picker explanation: what is stored (Constitution VI)."},
+  "languageNameHebrew": "עברית",
+  "@languageNameHebrew": {"description": "FR-29 endonym; identical in every locale."},
+  "languageNameEnglish": "English",
+  "@languageNameEnglish": {"description": "FR-29 endonym; identical in every locale."},
+  "languageHebrewDescription": "ברירת המחדל, מימין לשמאל",
+  "@languageHebrewDescription": {"description": "FR-29 Hebrew option subtitle."},
+  "languageEnglishDescription": "אנגלית, משמאל לימין",
+  "@languageEnglishDescription": {"description": "FR-29 English option subtitle."},
+  "languageChangedAnnouncement": "הממשק מוצג עכשיו בעברית",
+  "@languageChangedAnnouncement": {"description": "FR-29 screen-reader announcement, spoken in the language just chosen."}
 }

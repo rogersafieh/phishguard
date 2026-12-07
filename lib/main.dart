@@ -5,9 +5,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phishguard/app.dart';
 import 'package:phishguard/data/intel/ada_licence.dart';
+import 'package:phishguard/features/settings/app_language.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   // The vendored native ada library ships in every APK; its notice must too.
   registerAdaLicence();
-  runApp(const ProviderScope(child: PhishGuardApp()));
+  // FR-29: read the interface language before the first frame, so the app
+  // never starts in one language and flips to the other.
+  final preferences = await SharedPreferences.getInstance();
+  runApp(
+    ProviderScope(
+      overrides: [
+        languagePreferenceStoreProvider.overrideWithValue(
+          LanguagePreferenceStore(preferences),
+        ),
+      ],
+      child: const PhishGuardApp(),
+    ),
+  );
 }

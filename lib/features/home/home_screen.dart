@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/features/home/home_controller.dart';
+import 'package:phishguard/features/settings/language_picker.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
 /// The home screen.
@@ -24,7 +25,11 @@ class HomeScreen extends ConsumerWidget {
     final savedReports = ref.watch(homeControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.homeTitle)),
+      appBar: AppBar(
+        title: Text(l10n.homeTitle),
+        // FR-29: the interface language, reachable from the first screen.
+        actions: const <Widget>[LanguageButton()],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: kPagePadding,

@@ -13,6 +13,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
+import 'package:phishguard/core/ui/content_direction.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
 import 'package:phishguard/features/input/input_controller.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
@@ -67,7 +68,10 @@ class ViewTextModal extends ConsumerWidget {
                   child: Text(
                     text.isEmpty ? l10n.reportViewTextUnavailable : text,
                     style: theme.textTheme.bodyLarge,
-                    textDirection: TextDirection.rtl,
+                    textDirection: contentDirection(
+                      text,
+                      Directionality.of(context),
+                    ),
                   ),
                 ),
               ),

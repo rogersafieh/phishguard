@@ -250,5 +250,14 @@
   "evidenceBasisNoFinding": "no check found a sign that needs attention",
   "evidenceNoneOfTheChecks": "What none of these checks did: open the link, look the site up in any list, or confirm who sent the message. Nothing found is not the same as nothing there.",
   "evidenceNotSavedNotice": "This summary is not saved. It is cleared when you leave it.",
-  "evidenceAbsentBody": "There is nothing to show. Start a new check from the home screen."
+  "evidenceAbsentBody": "There is nothing to show. Start a new check from the home screen.",
+
+  "languageButtonLabel": "Language · שפה",
+  "languageSheetTitle": "App language",
+  "languageSheetBody": "Hebrew is the default. Your choice is saved on this device only, and only the language code is saved. No message content is stored.",
+  "languageNameHebrew": "עברית",
+  "languageNameEnglish": "English",
+  "languageHebrewDescription": "Hebrew, the default, right to left",
+  "languageEnglishDescription": "English, left to right",
+  "languageChangedAnnouncement": "The app is now in English"
 }

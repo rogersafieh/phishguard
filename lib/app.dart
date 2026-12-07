@@ -1,11 +1,14 @@
 /// The root application widget and its router.
 ///
-/// Hebrew-first (Constitution V): the locale is fixed to `he`, and the
-/// `builder` forces [TextDirection.rtl] for the whole tree so a widget that
-/// forgets to request direction still lays out right-to-left.
+/// Hebrew-first (Constitution V): Hebrew is the default interface language,
+/// and the user may switch to English (FR-29, PRD Amendment 006). The
+/// `builder` sets the direction of the chosen language for the whole tree
+/// (right to left for Hebrew, left to right for English) so a widget that
+/// forgets to request direction still lays out correctly.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
@@ -16,6 +19,7 @@ import 'package:phishguard/features/input/offline_indicator.dart';
 import 'package:phishguard/features/linkcheck/link_input_screen.dart';
 import 'package:phishguard/features/linkcheck/link_result_screen.dart';
 import 'package:phishguard/features/report/report_screen.dart';
+import 'package:phishguard/features/settings/app_language.dart';
 import 'package:phishguard/features/sharing/shared_text_listener.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
@@ -33,7 +37,7 @@ final ThemeData appTheme = ThemeData(
 );
 
 /// The root widget of PhishGuard AI.
-class PhishGuardApp extends StatelessWidget {
+class PhishGuardApp extends ConsumerWidget {
   /// Creates the root app widget.
   ///
   /// [router] defaults to the single app-wide [appRouter], which is what the
@@ -47,12 +51,13 @@ class PhishGuardApp extends StatelessWidget {
   final GoRouter? router;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final effectiveRouter = router ?? appRouter;
+    final language = ref.watch(appLanguageProvider);
     return MaterialApp.router(
       title: 'PhishGuard AI',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('he'),
+      locale: language.locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: appTheme,
@@ -62,7 +67,7 @@ class PhishGuardApp extends StatelessWidget {
       // screen is handled the same way (FR-23.4). It is given the router
       // explicitly because `GoRouter.of` only works inside the routed subtree.
       builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: language.textDirection,
         child: SharedTextListener(
           router: effectiveRouter,
           child: child ?? const SizedBox.shrink(),
