@@ -17,6 +17,11 @@ import '../dev/scam_intel_harness/harness_app.dart';
 import '../dev/scam_intel_harness/harness_strings.dart';
 import '../dev/scam_intel_harness/synthetic_pack.dart';
 
+/// A finder inside the harness's own result view. The FR-27 preview below it
+/// repeats some of the same sentences, by design.
+Finder inResult(Finder f) =>
+    find.descendant(of: find.byType(HarnessResultView), matching: f);
+
 /// A device date inside the harness rules' review window.
 DateTime fixedClock() => DateTime.utc(2026, 12, 7);
 
@@ -139,7 +144,7 @@ void main() {
       await reveal(tester, find.byKey(key));
       expect(find.byKey(key), findsOneWidget, reason: sample.name);
       if (key == const Key('result-none')) {
-        expect(find.text(he.noneBody), findsOneWidget);
+        expect(inResult(find.text(he.noneBody)), findsOneWidget);
       }
     }
   });
@@ -152,19 +157,22 @@ void main() {
     await checkSample(tester, HarnessSample.tierA);
     await reveal(tester, find.byKey(const Key('result-incomplete')));
     // Limitations are listed with a bullet.
-    expect(find.textContaining(en.limHostParserUnavailable), findsOneWidget);
+    expect(
+      inResult(find.textContaining(en.limHostParserUnavailable)),
+      findsOneWidget,
+    );
     expect(textOf(tester, const Key('result-host-parser')), en.hostParserOff);
 
     await tapKey(tester, const Key('opt-host-parser'));
     await tapKey(tester, const Key('opt-expired-clock'));
     await tapKey(tester, const Key('harness-check'));
     await reveal(tester, find.byKey(const Key('result-unavailable')));
-    expect(find.text(en.reasonAllRulesExpired), findsOneWidget);
+    expect(inResult(find.text(en.reasonAllRulesExpired)), findsOneWidget);
 
     await tapKey(tester, const Key('opt-expired-clock'));
     await tapKey(tester, const Key('opt-corrupt-pack'));
     await tapKey(tester, const Key('harness-check'));
     await reveal(tester, find.byKey(const Key('result-unavailable')));
-    expect(find.text(en.reasonInvalidPack), findsOneWidget);
+    expect(inResult(find.text(en.reasonInvalidPack)), findsOneWidget);
   });
 }
