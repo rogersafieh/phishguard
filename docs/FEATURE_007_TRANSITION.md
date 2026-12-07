@@ -1,6 +1,10 @@
 # Feature 007 transition: Evidence-Based Security Reports
 
-**Status, 2026-12-07.** Preparation only: no Feature 007 code, spec or branch exists yet.
+**Status, 2026-12-07.** Superseded. Feature 007 was authorised (PRD Amendment 005, FR-27)
+and built on branch `007-evidence-summary`; see `specs/007-evidence-summary/`. The screen
+is titled "What the checks found", not a report (Constitution IV). This note is kept as
+the preparation record.
+
 Owner's intent: unify the detection evidence PhishGuard already produces into one useful
 report for the user.
 

@@ -15,12 +15,21 @@ flutter test integration_test/evidence_summary_flow_test.dart -d emulator-5556  
    holding an **empty** `ANTHROPIC_API_KEY`. Set `WRANGLER_SEND_METRICS=false`.
 2. Run the existing live test:
    `flutter test integration_test/link_check_live_worker_test.dart -d emulator-5556 --dart-define=API_BASE_URL=http://10.0.2.2:8787`.
-3. Run the app with the same define. Paste a message that contains a link, then:
-   - open the summary from the AI flow. The AI section shows **unavailable (not set up
-     on this server)**;
-   - run the link check from the summary. Confirm that only the addresses are listed,
-     then confirm the send. The link section fills in with real FR-24 evidence and
-     recommendations.
+3. Run the summary against it (both requests real; the AI one is refused with
+   NOT_CONFIGURED before any spend):
+   `flutter test integration_test/evidence_summary_live_worker_test.dart -d emulator-5556 --dart-define=API_BASE_URL=http://10.0.2.2:8787`.
+   Expected: the link section is **done** with real FR-24 evidence; running the AI
+   analysis from the summary leaves it **unavailable (not set up on this server)**,
+   with no level and no retry.
+4. By hand, with the same define: paste a message that contains a link. The report
+   fails (not configured); "See all the evidence" opens the summary, where the link
+   check is offered. Its confirmation lists only the addresses.
+
+## Screenshots
+
+Add `--dart-define=EVIDENCE_SHOTS=true` to either device test. It prints
+`EVIDENCE_SHOT:<name>` at each view and holds it for a few seconds, for
+`adb exec-out screencap -p`.
 
 ## Expected
 

@@ -4,7 +4,7 @@
 
 | Route | Opened by | Argument (`extra`) |
 |---|---|---|
-| `/evidence` | S03 report ("See all the evidence"); FR-24 findings ("See all the evidence") | `EvidenceOpening(subject, aiRequestId?, linkRequestId?, linkSentWholeText)` |
+| `/evidence` | S03 report, done or failed ("See all the evidence"); FR-24 findings ("See all the evidence") | `EvidenceOpening(subject, aiRequestId?, linkRequestId?, linkSentWholeText)` |
 | `/evidence/link-consent` | the summary's "Run the link check" | the subject text; pops with `LinkRunStarted` or `null` |
 | `/consent?returnTo=evidence` | the summary's "Run the AI analysis" | none (reads the input text); pops with `AiRunStarted` or `null` |
 
@@ -15,6 +15,7 @@
 - `evidence-run-<kind>`: the run or retry button.
 - `evidence-synthetic-label`: the synthetic label (harness only).
 - `evidence-recommendation-<n>`: a recommendation.
+- `evidence-open`: the entry button on the report and the FR-24 findings.
 - `evidence-already-responded`, `evidence-home`: actions.
 - `link-run-confirm`, `link-run-cancel`: the link confirmation.
 
