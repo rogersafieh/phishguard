@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/features/community/community_dev_flag.dart';
 import 'package:phishguard/features/home/home_controller.dart';
+import 'package:phishguard/features/references/references_dev_flag.dart';
 import 'package:phishguard/features/settings/language_picker.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
@@ -29,6 +30,9 @@ class HomeScreen extends ConsumerWidget {
     // FR-28: development builds only, and only when enabled (Feature 008).
     final communityDev =
         !kReleaseMode && ref.watch(communityReportsEnabledProvider);
+    // FR-30: development builds only, and only when enabled (Feature 009).
+    final referencesDev =
+        !kReleaseMode && ref.watch(officialReferencesEnabledProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -100,6 +104,21 @@ class HomeScreen extends ConsumerWidget {
                       label: l10n.communityModerationEntry,
                       icon: Icons.fact_check_outlined,
                       onPressed: () => context.push('/community/moderation'),
+                    ),
+                  ],
+                ),
+              ],
+              if (referencesDev) ...<Widget>[
+                const SizedBox(height: 16),
+                AppSection(
+                  heading: l10n.refDevSectionTitle,
+                  trailingNotice: l10n.refDevNotice,
+                  children: <Widget>[
+                    AppSecondaryButton(
+                      key: const Key('references-dev-entry'),
+                      label: l10n.refEntry,
+                      icon: Icons.pin_outlined,
+                      onPressed: () => context.push('/references'),
                     ),
                   ],
                 ),

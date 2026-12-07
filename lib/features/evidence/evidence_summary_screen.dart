@@ -22,6 +22,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +37,8 @@ import 'package:phishguard/features/evidence/evidence_model.dart';
 import 'package:phishguard/features/evidence/evidence_section_card.dart';
 import 'package:phishguard/features/evidence/recommendations.dart';
 import 'package:phishguard/features/input/input_controller.dart';
+import 'package:phishguard/features/references/references_dev_flag.dart';
+import 'package:phishguard/features/references/references_evidence_card.dart';
 import 'package:phishguard/features/report/post_exposure_sheet.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
@@ -325,6 +328,12 @@ class _EvidenceSummaryScreenState extends ConsumerState<EvidenceSummaryScreen> {
                       null => null,
                     },
                   ),
+                // FR-30, development builds only (Feature 009): a separate
+                // card, not a section; it changes neither the overview nor
+                // the recommendations (FR-30-21).
+                if (!kReleaseMode &&
+                    ref.watch(officialReferencesEnabledProvider))
+                  ReferencesEvidenceCard(subject: _subject),
                 _Recommendations(items: summary.recommendations),
                 AppNotice(
                   message: l10n.evidenceNoneOfTheChecks,

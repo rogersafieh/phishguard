@@ -23,6 +23,10 @@ import 'package:phishguard/features/input/input_screen.dart';
 import 'package:phishguard/features/input/offline_indicator.dart';
 import 'package:phishguard/features/linkcheck/link_input_screen.dart';
 import 'package:phishguard/features/linkcheck/link_result_screen.dart';
+import 'package:phishguard/features/references/find_references_screen.dart';
+import 'package:phishguard/features/references/reference_detail_screen.dart';
+import 'package:phishguard/features/references/reference_state_row.dart';
+import 'package:phishguard/features/references/references_dev_flag.dart';
 import 'package:phishguard/features/report/report_screen.dart';
 import 'package:phishguard/features/settings/app_language.dart';
 import 'package:phishguard/features/sharing/shared_text_listener.dart';
@@ -97,9 +101,14 @@ class PhishGuardApp extends ConsumerWidget {
 /// It defaults to [kCommunityReportsDev] and is ANDed with `!kReleaseMode`,
 /// so a release build never has them, whatever a caller passes (constitution
 /// v2.6.0, FR-28 clause 1).
+///
+/// [officialReferences] adds the FR-30 development routes (`/references...`),
+/// under the same rule: it defaults to [kOfficialReferencesDev] and is ANDed
+/// with `!kReleaseMode` (constitution v2.7.0, Principle VIII).
 GoRouter createAppRouter({
   String initialLocation = '/home',
   bool communityReports = kCommunityReportsDev,
+  bool officialReferences = kOfficialReferencesDev,
 }) =>
     GoRouter(
       initialLocation: initialLocation,
@@ -178,6 +187,22 @@ GoRouter createAppRouter({
             path: '/community/moderation/report',
             builder: (context, state) => ModerationDetailScreen(
               reportId: state.extra is String ? state.extra! as String : '',
+            ),
+          ),
+        ],
+        // FR-30, development builds only (Feature 009). On the device; sends
+        // nothing.
+        if (officialReferences && !kReleaseMode) ...<RouteBase>[
+          GoRoute(
+            path: '/references',
+            builder: (context, state) => const FindReferencesScreen(),
+          ),
+          GoRoute(
+            path: '/references/detail',
+            builder: (context, state) => ReferenceDetailScreen(
+              args: state.extra is ReferenceDetailArgs
+                  ? state.extra! as ReferenceDetailArgs
+                  : null,
             ),
           ),
         ],
