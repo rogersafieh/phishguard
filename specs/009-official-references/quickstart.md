@@ -52,3 +52,22 @@ development card.
 Add `--dart-define=REFERENCE_SHOTS=true` to the device test. It prints
 `REFERENCE_SHOT:<name>` and holds each view. Screenshots are kept outside Git, under
 `%LOCALAPPDATA%\phishguard-screenshots\009-official-references\`.
+
+## Results (2026-12-08, emulator-5556)
+
+| Check | Result |
+|---|---|
+| `flutter analyze` | No issues |
+| `flutter test` | 1,137 passed (1,056 at Feature 008) |
+| `reference_check_flow_test.dart` | 3 of 3: the Hebrew journey, the English journey, and the real channel |
+| Real handoff | Android recorded `act=VIEW cat=[BROWSABLE] dat=https://www.israelpost.co.il/` in Chrome. Unknown ids, a message link passed as an id, and a missing id were refused |
+| `community_report_flow_test.dart` (re-shot after the display fix) | 2 of 2 |
+| `language_switch_flow_test`, `evidence_summary_flow_test`, `link_check_flow_test` | 1 of 1, 2 of 2, 8 of 8 |
+| `paste_to_report_flow_test.dart` | In the combined run, 3 of the 6 redacted-OTP tests (T093) failed: the confirm tap sent nothing. Run alone twice, it passed 19 of 19 both times. Feature 009 changes nothing in that flow. Recorded as an intermittent failure when the file runs after others in one session |
+| Release APK built with `OFFICIAL_REFERENCES_DEV=true` and `COMMUNITY_REPORTS_DEV=true` | `libapp.so` (arm64, armv7, x86_64): none of the FR-30 or FR-28 routes, keys, channel, destinations or synthetic numbers. Strings from released screens were found, so the search works |
+
+The Kotlin destination list is in every build's Android code. A release build is not
+debuggable, so the Android side refuses every id.
+
+Screenshots: `%LOCALAPPDATA%\phishguard-screenshots\009-official-references\`
+(`flow/`, 27 PNGs; `fr28-after-bidi-fix/`, 32 PNGs; README and SHA256SUMS).
