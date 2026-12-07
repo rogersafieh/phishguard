@@ -1,6 +1,27 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.4.0 → v2.5.0 (MINOR)
+Date: 2026-12-07
+Status: follows from the project owner's authorisation of PRD Amendment 005
+(FR-27) on 2026-12-07. Principle VIII requires the envelope to name an FR
+before Spec Kit specs for it are created.
+
+Motivation: PRD Amendment 005 (docs/PRD_AMENDMENT_005_evidence_summary.md)
+adds FR-27, one summary of the checks run on a text. Each check keeps its own
+section, provenance and limitations, and there is no combined verdict.
+
+Principles changed:
+ - VIII (MVP Scope Discipline): FR-27 is a `Should` inside the MVP envelope.
+   It MAY be implemented and shipped, presents only released checks, never
+   combines sources into one score, level or verdict, and does not block an
+   MVP release.
+No principle is removed or inverted. Principle IV ("no level is also an
+answer") applies unchanged, so the summary is not titled a report. MINOR.
+Artefacts: PRD Amendment 005; specs/007-evidence-summary/*.
+-->
+
+<!--
 Sync Impact Report — v2.3.2 → v2.4.0 (MINOR)
 Date: 2026-11-26
 Status: approved by the project owner on 2026-11-26 (round 13), subject to the
@@ -340,6 +361,11 @@ MAY be developed, evaluated and tested, but MUST NOT be shipped or exposed in an
 surface — including as an inactive button or a "coming soon" label — until its release
 gate (G-006-5 in specs/006-israeli-scam-intelligence/tasks.md) is recorded by the
 project owner. It is not an MVP release gate.
+FR-27 (evidence summary of checks, per PRD Amendment 005) is a `Should` inside the
+MVP envelope: it MAY be implemented and shipped. It presents only checks that are
+themselves released (today FR-02 and FR-24), each in its own section with its
+provenance and limitations, and MUST NOT combine them into a single score, level or
+verdict. Its absence MUST NOT block an MVP release.
 Any request to add work outside this envelope requires an amendment to this constitution
 and a PRD revision before Spec Kit specs for it may be created. An explicitly
 owner-approved PRD Amendment file (docs/PRD_AMENDMENT_NNN_*.md) constitutes a PRD
@@ -641,4 +667,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.4.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-11-25
+**Version**: 2.5.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-07
