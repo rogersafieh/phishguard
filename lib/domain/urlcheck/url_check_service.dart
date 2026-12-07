@@ -72,13 +72,15 @@ class UrlCheckAttempt {
     required this.state,
     this.requestId,
     this.cancelToken,
+    this.text,
   });
 
   /// The idle attempt.
   const UrlCheckAttempt.idle()
       : state = const UrlCheckIdle(),
         requestId = null,
-        cancelToken = null;
+        cancelToken = null,
+        text = null;
 
   /// Current state.
   final UrlCheckState state;
@@ -88,6 +90,11 @@ class UrlCheckAttempt {
 
   /// Token that aborts the in-flight request, or null.
   final CancelToken? cancelToken;
+
+  /// The text that was sent, held in memory only so the evidence summary
+  /// (FR-27) can be opened for the same text. Never persisted, cleared with
+  /// the attempt on [UrlCheckService.reset].
+  final String? text;
 
   /// Whether a check is in flight.
   bool get isPending => state is UrlCheckPending;
@@ -117,6 +124,7 @@ class UrlCheckService extends Notifier<UrlCheckAttempt> {
       state: const UrlCheckPending(),
       requestId: requestId,
       cancelToken: cancelToken,
+      text: decision.snapshotText,
     );
 
     try {
@@ -150,6 +158,7 @@ class UrlCheckService extends Notifier<UrlCheckAttempt> {
     state = UrlCheckAttempt(
       state: const UrlCheckFailed(CancelledError()),
       requestId: state.requestId,
+      text: state.text,
     );
   }
 
@@ -173,7 +182,11 @@ class UrlCheckService extends Notifier<UrlCheckAttempt> {
     if (state.requestId != requestId || !state.isPending) {
       return;
     }
-    state = UrlCheckAttempt(state: next, requestId: requestId);
+    state = UrlCheckAttempt(
+      state: next,
+      requestId: requestId,
+      text: state.text,
+    );
   }
 }
 
