@@ -10,6 +10,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:phishguard/data/intel/ada_host_parser.dart';
 import 'package:phishguard/data/scam_intel/pack_loader.dart';
 import 'package:phishguard/domain/intel/hostname/whatwg_host_parser.dart';
 import 'package:phishguard/domain/scam_intel/engine.dart';
@@ -195,7 +196,8 @@ final class HarnessOptions {
     this.corruptPack = false,
   });
 
-  /// Use the development stand-in host parser; off means none is available.
+  /// Use a link host parser ([harnessHostParser]); off means none is
+  /// available, as on a platform without the native library.
   final bool hostParser;
 
   /// Judge the rules against a date after every review-due date.
@@ -205,8 +207,28 @@ final class HarnessOptions {
   final bool corruptPack;
 }
 
-/// A lowercasing stand-in for the WHATWG host parser, which in the app is the
-/// native ada library on Android only. DEVELOPMENT ONLY.
+/// Which link host parser the harness is using.
+enum HarnessHostParser {
+  /// The app's own WHATWG parser: the vendored ada library, on Android.
+  native,
+
+  /// The development stand-in, where ada is unavailable (desktop tests).
+  standIn,
+}
+
+/// The app's own host parser where this platform has it (Android), otherwise
+/// the development stand-in. Loaded once.
+final (WhatwgHostParser, HarnessHostParser) harnessHostParser =
+    _loadHostParser();
+
+(WhatwgHostParser, HarnessHostParser) _loadHostParser() {
+  final ada = AdaHostParser.tryLoad();
+  if (ada == null) return (const DevHostParser(), HarnessHostParser.standIn);
+  return (ada, HarnessHostParser.native);
+}
+
+/// A lowercasing stand-in for the WHATWG host parser, used only where the
+/// app's native ada parser is unavailable. DEVELOPMENT ONLY.
 final class DevHostParser implements WhatwgHostParser {
   /// Creates the stand-in.
   const DevHostParser();
@@ -236,7 +258,7 @@ ScamIntelEngine harnessEngine(
   final expected = options.corruptPack ? '0' * 64 : sha256Hex(bytes);
   return ScamIntelEngine(
     loadRulePack(bytes, expectedSha256: expected, allowSynthetic: true),
-    hostParser: options.hostParser ? const DevHostParser() : null,
+    hostParser: options.hostParser ? harnessHostParser.$1 : null,
     clock: options.expiredClock ? () => DateTime.utc(2027, 6) : deviceClock,
   );
 }

@@ -12,6 +12,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phishguard/data/scam_intel/pack_loader.dart';
 import 'package:phishguard/domain/scam_intel/pack.dart';
@@ -145,6 +146,9 @@ void main() {
         inResult(find.textContaining(he.tierBExplain('Synthetic Publisher'))),
         findsOneWidget,
       );
+      // A structural feature is worded, never shown as its pack code.
+      expect(inResult(find.textContaining('${he.kindStructural}: ${he.featLink}')), findsOneWidget);
+      expect(inResult(find.textContaining('has_link')), findsNothing);
     });
 
     testWidgets('tier B in Arabic', (tester) async {
@@ -217,6 +221,82 @@ void main() {
       await check(tester);
       expect(find.byKey(const Key('result-unavailable')), findsOneWidget);
       expect(find.text(en.reasonInvalidPack), findsOneWidget);
+    });
+
+    testWidgets("the report names the link host parser it used: never the stand-in passed off as the app's", (tester) async {
+      // On the desktop ada is unavailable, so the stand-in is used and named;
+      // on Android the device test expects the app's own parser.
+      expect(harnessHostParser.$2, HarnessHostParser.standIn);
+      await pumpHarness(tester);
+      await chooseSample(tester, HarnessSample.tierA);
+      await check(tester);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('result-host-parser'))).data,
+        he.hostParserStandIn,
+      );
+      await option(tester, 'opt-host-parser');
+      await check(tester);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('result-host-parser'))).data,
+        he.hostParserOff,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('host-parser-in-use'))).data,
+        he.hostParserOff,
+      );
+    });
+
+    testWidgets('on a phone-sized screen the result is scrolled into view after a check', (tester) async {
+      // A Pixel 8: 1080 x 2400 physical pixels at 2.625, 411 x 914 logical.
+      tester.view
+        ..physicalSize = const Size(1080, 2400)
+        ..devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ScamIntelHarnessApp(clock: fixedClock));
+      await chooseSample(tester, HarnessSample.tierA);
+      await check(tester);
+      final top = tester.getTopLeft(find.byType(HarnessResultView)).dy;
+      expect(top, greaterThanOrEqualTo(0));
+      expect(top, lessThan(914 / 2), reason: 'the result starts in the upper half of the screen');
+    });
+
+    testWidgets('200% text on a phone-width screen: every control fits across the screen', (tester) async {
+      // Clipping throws nothing, so the geometry is checked: a chip label
+      // that could not wrap ran off the side of a Pixel 8 at 200%.
+      tester.view
+        ..physicalSize = const Size(1080, 2400)
+        ..devicePixelRatio = 2.625;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const width = 1080 / 2.625;
+      for (final language in ['he', 'en']) {
+        await tester.pumpWidget(ScamIntelHarnessApp(initialLanguage: language, clock: fixedClock));
+        await tester.pumpAndSettle();
+        final controls = [
+          for (final s in HarnessSample.values) find.byKey(ValueKey('sample-${s.name}')),
+          find.byKey(const Key('harness-check')),
+        ];
+        final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+        for (final c in controls) {
+          // The list builds lazily; the controls are in order, top to bottom.
+          await tester.scrollUntilVisible(c, 120, scrollable: list);
+          await tester.pumpAndSettle();
+          final r = tester.getRect(c);
+          expect(r.left, greaterThanOrEqualTo(-0.5), reason: '$language $c');
+          expect(r.right, lessThanOrEqualTo(width + 0.5), reason: '$language $c');
+          // And the label is all there: a chip fits by fading its one line.
+          for (final p in tester.renderObjectList<RenderParagraph>(
+            find.descendant(of: c, matching: find.byType(RichText)),
+          )) {
+            final oneLine = !p.softWrap || p.maxLines == 1;
+            final cut = p.didExceedMaxLines ||
+                (oneLine && p.getMaxIntrinsicWidth(double.infinity) > p.size.width + 0.5);
+            expect(cut, isFalse, reason: '$language $c: label cut off');
+          }
+        }
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('200% text scaling lays out every state without overflow', (tester) async {
@@ -328,7 +408,7 @@ void main() {
 
     test('the harness imports only Flutter, the engine and its own files', () {
       final allowed = RegExp(
-        r'^(dart:(convert|typed_data)|package:flutter/material\.dart|package:flutter_localizations/flutter_localizations\.dart|package:phishguard/domain/scam_intel/[a-z_]+\.dart|package:phishguard/data/scam_intel/pack_loader\.dart|package:phishguard/domain/intel/hostname/whatwg_host_parser\.dart|[a-z_]+\.dart)$',
+        r'^(dart:(convert|typed_data)|package:flutter/material\.dart|package:flutter_localizations/flutter_localizations\.dart|package:phishguard/domain/scam_intel/[a-z_]+\.dart|package:phishguard/data/scam_intel/pack_loader\.dart|package:phishguard/data/intel/ada_host_parser\.dart|package:phishguard/domain/intel/hostname/whatwg_host_parser\.dart|[a-z_]+\.dart)$',
       );
       for (final f in harnessFiles()) {
         for (final m in RegExp(r"^import\s+'([^']+)'", multiLine: true)

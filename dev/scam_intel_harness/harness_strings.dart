@@ -33,6 +33,9 @@ final class HarnessStrings {
     required this.optionsLabel,
     required this.optHostParser,
     required this.optHostParserNote,
+    required this.hostParserNative,
+    required this.hostParserStandIn,
+    required this.hostParserOff,
     required this.optExpiredClock,
     required this.optCorruptPack,
     required this.unavailableTitle,
@@ -56,6 +59,12 @@ final class HarnessStrings {
     required this.kindPhrase,
     required this.kindLexicon,
     required this.kindStructural,
+    required this.featLink,
+    required this.featPhone,
+    required this.featAmount,
+    required this.featHebrew,
+    required this.featArabic,
+    required this.featLatin,
     required this.distinguishingLabel,
     required this.sourceLabel,
     required this.titleLabel,
@@ -109,6 +118,9 @@ final class HarnessStrings {
   final String optionsLabel;
   final String optHostParser;
   final String optHostParserNote;
+  final String hostParserNative;
+  final String hostParserStandIn;
+  final String hostParserOff;
   final String optExpiredClock;
   final String optCorruptPack;
   final String unavailableTitle;
@@ -132,6 +144,12 @@ final class HarnessStrings {
   final String kindPhrase;
   final String kindLexicon;
   final String kindStructural;
+  final String featLink;
+  final String featPhone;
+  final String featAmount;
+  final String featHebrew;
+  final String featArabic;
+  final String featLatin;
   final String distinguishingLabel;
   final String sourceLabel;
   final String titleLabel;
@@ -193,6 +211,9 @@ final class HarnessStrings {
     'optionsLabel': optionsLabel,
     'optHostParser': optHostParser,
     'optHostParserNote': optHostParserNote,
+    'hostParserNative': hostParserNative,
+    'hostParserStandIn': hostParserStandIn,
+    'hostParserOff': hostParserOff,
     'optExpiredClock': optExpiredClock,
     'optCorruptPack': optCorruptPack,
     'unavailableTitle': unavailableTitle,
@@ -216,6 +237,12 @@ final class HarnessStrings {
     'kindPhrase': kindPhrase,
     'kindLexicon': kindLexicon,
     'kindStructural': kindStructural,
+    'featLink': featLink,
+    'featPhone': featPhone,
+    'featAmount': featAmount,
+    'featHebrew': featHebrew,
+    'featArabic': featArabic,
+    'featLatin': featLatin,
     'distinguishingLabel': distinguishingLabel,
     'sourceLabel': sourceLabel,
     'titleLabel': titleLabel,
@@ -269,9 +296,15 @@ final class HarnessStrings {
     checkButton: 'Check against the synthetic patterns (on this device)',
     emptyInput: 'Enter a message first.',
     optionsLabel: 'Development options',
-    optHostParser: 'Link host parser: development stand-in',
+    optHostParser: 'Link host parser',
     optHostParserNote:
         'Off: link hosts cannot be examined, and the result says so.',
+    hostParserNative:
+        "Link host parser in use: the app's own (ada, native).",
+    hostParserStandIn:
+        "Link host parser in use: a development stand-in (the app's own runs on Android only).",
+    hostParserOff:
+        'Link host parser: off.',
     optExpiredClock: "Simulate a date after every rule's review date",
     optCorruptPack: 'Simulate a damaged rule pack (hash mismatch)',
     unavailableTitle: 'The check could not be made',
@@ -302,6 +335,12 @@ final class HarnessStrings {
     kindPhrase: 'Exact phrase',
     kindLexicon: 'Described wording',
     kindStructural: 'Message structure',
+    featLink: 'contains a link',
+    featPhone: 'contains a phone number',
+    featAmount: 'contains an amount of money',
+    featHebrew: 'contains Hebrew text',
+    featArabic: 'contains Arabic text',
+    featLatin: 'contains Latin letters',
     distinguishingLabel:
         'What separates the pattern from ordinary messages (per the rule)',
     sourceLabel: 'Source',
@@ -375,9 +414,15 @@ final class HarnessStrings {
     checkButton: '\u05D1\u05D3\u05D9\u05E7\u05D4 \u05DE\u05D5\u05DC \u05D4\u05D3\u05E4\u05D5\u05E1\u05D9\u05DD \u05D4\u05E1\u05D9\u05E0\u05EA\u05D8\u05D9\u05D9\u05DD (\u05D1\u05DE\u05DB\u05E9\u05D9\u05E8)',
     emptyInput: '\u05D9\u05E9 \u05DC\u05D4\u05D6\u05D9\u05DF \u05D4\u05D5\u05D3\u05E2\u05D4 \u05EA\u05D7\u05D9\u05DC\u05D4.',
     optionsLabel: '\u05D0\u05E4\u05E9\u05E8\u05D5\u05D9\u05D5\u05EA \u05E4\u05D9\u05EA\u05D5\u05D7',
-    optHostParser: '\u05DE\u05E4\u05E2\u05E0\u05D7 \u05DB\u05EA\u05D5\u05D1\u05D5\u05EA: \u05EA\u05D7\u05DC\u05D9\u05E3 \u05DC\u05E4\u05D9\u05EA\u05D5\u05D7',
+    optHostParser: '\u05DE\u05E4\u05E2\u05E0\u05D7 \u05DB\u05EA\u05D5\u05D1\u05D5\u05EA \u05DC\u05E7\u05D9\u05E9\u05D5\u05E8\u05D9\u05DD',
     optHostParserNote:
         '\u05DB\u05D1\u05D5\u05D9: \u05DC\u05D0 \u05E0\u05D9\u05EA\u05DF \u05DC\u05D1\u05D3\u05D5\u05E7 \u05E9\u05DE\u05D5\u05EA \u05DE\u05D0\u05E8\u05D7\u05D9\u05DD \u05D1\u05E7\u05D9\u05E9\u05D5\u05E8\u05D9\u05DD, \u05D5\u05D4\u05EA\u05D5\u05E6\u05D0\u05D4 \u05DE\u05E6\u05D9\u05D9\u05E0\u05EA \u05D6\u05D0\u05EA.',
+    hostParserNative:
+        '\u05DE\u05E4\u05E2\u05E0\u05D7 \u05D4\u05DB\u05EA\u05D5\u05D1\u05D5\u05EA \u05D1\u05E9\u05D9\u05DE\u05D5\u05E9: \u05E9\u05DC \u05D4\u05D0\u05E4\u05DC\u05D9\u05E7\u05E6\u05D9\u05D4 (ada, \u05DE\u05E7\u05D5\u05DE\u05D9).',
+    hostParserStandIn:
+        '\u05DE\u05E4\u05E2\u05E0\u05D7 \u05D4\u05DB\u05EA\u05D5\u05D1\u05D5\u05EA \u05D1\u05E9\u05D9\u05DE\u05D5\u05E9: \u05EA\u05D7\u05DC\u05D9\u05E3 \u05DC\u05E4\u05D9\u05EA\u05D5\u05D7 (\u05D4\u05DE\u05E4\u05E2\u05E0\u05D7 \u05E9\u05DC \u05D4\u05D0\u05E4\u05DC\u05D9\u05E7\u05E6\u05D9\u05D4 \u05E4\u05D5\u05E2\u05DC \u05E8\u05E7 \u05D1\u05D0\u05E0\u05D3\u05E8\u05D5\u05D0\u05D9\u05D3).',
+    hostParserOff:
+        '\u05DE\u05E4\u05E2\u05E0\u05D7 \u05D4\u05DB\u05EA\u05D5\u05D1\u05D5\u05EA: \u05DB\u05D1\u05D5\u05D9.',
     optExpiredClock: '\u05D4\u05D3\u05DE\u05D9\u05D9\u05EA \u05EA\u05D0\u05E8\u05D9\u05DA \u05D0\u05D7\u05E8\u05D9 \u05DE\u05D5\u05E2\u05D3 \u05D4\u05D1\u05D3\u05D9\u05E7\u05D4 \u05E9\u05DC \u05DB\u05DC \u05D4\u05DB\u05DC\u05DC\u05D9\u05DD',
     optCorruptPack: '\u05D4\u05D3\u05DE\u05D9\u05D9\u05EA \u05D7\u05D1\u05D9\u05DC\u05EA \u05DB\u05DC\u05DC\u05D9\u05DD \u05E4\u05D2\u05D5\u05DE\u05D4 (\u05D8\u05D1\u05D9\u05E2\u05EA \u05D0\u05E6\u05D1\u05E2 \u05DC\u05D0 \u05EA\u05D5\u05D0\u05DE\u05EA)',
     unavailableTitle: '\u05DC\u05D0 \u05E0\u05D9\u05EA\u05DF \u05D4\u05D9\u05D4 \u05DC\u05D1\u05E6\u05E2 \u05D0\u05EA \u05D4\u05D1\u05D3\u05D9\u05E7\u05D4',
@@ -404,6 +449,12 @@ final class HarnessStrings {
     kindPhrase: '\u05D1\u05D9\u05D8\u05D5\u05D9 \u05DE\u05D3\u05D5\u05D9\u05E7',
     kindLexicon: '\u05E0\u05D9\u05E1\u05D5\u05D7 \u05DE\u05EA\u05D5\u05D0\u05E8',
     kindStructural: '\u05DE\u05D1\u05E0\u05D4 \u05D4\u05D4\u05D5\u05D3\u05E2\u05D4',
+    featLink: '\u05D9\u05E9 \u05E7\u05D9\u05E9\u05D5\u05E8',
+    featPhone: '\u05D9\u05E9 \u05DE\u05E1\u05E4\u05E8 \u05D8\u05DC\u05E4\u05D5\u05DF',
+    featAmount: '\u05D9\u05E9 \u05E1\u05DB\u05D5\u05DD \u05DB\u05E1\u05E3',
+    featHebrew: '\u05D9\u05E9 \u05D8\u05E7\u05E1\u05D8 \u05D1\u05E2\u05D1\u05E8\u05D9\u05EA',
+    featArabic: '\u05D9\u05E9 \u05D8\u05E7\u05E1\u05D8 \u05D1\u05E2\u05E8\u05D1\u05D9\u05EA',
+    featLatin: '\u05D9\u05E9 \u05D0\u05D5\u05EA\u05D9\u05D5\u05EA \u05DC\u05D8\u05D9\u05E0\u05D9\u05D5\u05EA',
     distinguishingLabel: '\u05DE\u05D4 \u05DE\u05D1\u05D3\u05D9\u05DC \u05D0\u05EA \u05D4\u05D3\u05E4\u05D5\u05E1 \u05DE\u05D4\u05D5\u05D3\u05E2\u05D5\u05EA \u05E8\u05D2\u05D9\u05DC\u05D5\u05EA (\u05DC\u05E4\u05D9 \u05D4\u05DB\u05DC\u05DC)',
     sourceLabel: '\u05DE\u05E7\u05D5\u05E8',
     titleLabel: '\u05DB\u05D5\u05EA\u05E8\u05EA',

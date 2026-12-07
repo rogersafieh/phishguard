@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:phishguard/domain/scam_intel/pack.dart';
 import 'package:phishguard/domain/scam_intel/types.dart';
 
 import 'harness_strings.dart';
@@ -86,6 +87,7 @@ class HarnessScreen extends StatefulWidget {
 
 class _HarnessScreenState extends State<HarnessScreen> {
   final _input = TextEditingController();
+  final GlobalKey _resultKey = GlobalKey();
   HarnessOptions _options = const HarnessOptions();
   ScamCheckOutcome? _outcome;
   bool _emptyError = false;
@@ -111,6 +113,28 @@ class _HarnessScreenState extends State<HarnessScreen> {
         deviceClock: widget.clock,
       ).check(text);
     });
+    // On a phone the result starts below the button, out of sight: bring its
+    // top into view, or nothing would seem to happen.
+    if (_outcome != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _resultKey.currentContext;
+        if (ctx == null || !ctx.mounted) return;
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      });
+    }
+  }
+
+  /// Which link host parser a check with the current options uses.
+  String get _parserLine {
+    final t = widget.strings;
+    if (!_options.hostParser) return t.hostParserOff;
+    return harnessHostParser.$2 == HarnessHostParser.native
+        ? t.hostParserNative
+        : t.hostParserStandIn;
   }
 
   void _setOptions(HarnessOptions o) => setState(() {
@@ -206,10 +230,19 @@ class _HarnessScreenState extends State<HarnessScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
+                // Outlined buttons, not chips: a chip's label does not wrap,
+                // so at 200% text a long one ran off a phone screen.
                 for (final s in HarnessSample.values)
-                  ActionChip(
+                  OutlinedButton(
                     key: ValueKey('sample-${s.name}'),
-                    label: Text(_sampleLabel(s)),
+                    // Rounded corners, not a pill: a wrapped label would
+                    // run into a pill's curved ends.
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(_sampleLabel(s)),
                     onPressed: () => setState(() {
                       _input.text = s.text;
                       _outcome = null;
@@ -226,7 +259,16 @@ class _HarnessScreenState extends State<HarnessScreen> {
                 SwitchListTile(
                   key: const Key('opt-host-parser'),
                   title: Text(t.optHostParser),
-                  subtitle: Text(t.optHostParserNote),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _parserLine,
+                        key: const Key('host-parser-in-use'),
+                      ),
+                      Text(t.optHostParserNote),
+                    ],
+                  ),
                   value: _options.hostParser,
                   onChanged: (v) => _setOptions(
                     HarnessOptions(
@@ -266,11 +308,24 @@ class _HarnessScreenState extends State<HarnessScreen> {
             FilledButton(
               key: const Key('harness-check'),
               onPressed: _check,
-              child: Text(t.checkButton),
+              // A long label (or 200% text) wraps: keep it centred, with
+              // room above and below, instead of pressed against the edges.
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+              ),
+              child: Text(t.checkButton, textAlign: TextAlign.center),
             ),
             if (_outcome case final outcome?) ...[
               const SizedBox(height: 16),
-              HarnessResultView(outcome: outcome, strings: t),
+              HarnessResultView(
+                key: _resultKey,
+                outcome: outcome,
+                strings: t,
+                hostParserLine: _parserLine,
+              ),
             ],
           ],
         ),
@@ -286,6 +341,7 @@ class HarnessResultView extends StatelessWidget {
   const HarnessResultView({
     required this.outcome,
     required this.strings,
+    this.hostParserLine,
     super.key,
   });
 
@@ -294,6 +350,9 @@ class HarnessResultView extends StatelessWidget {
 
   /// The interface strings.
   final HarnessStrings strings;
+
+  /// Which link host parser the check used, shown with the report.
+  final String? hostParserLine;
 
   @override
   Widget build(BuildContext context) {
@@ -367,6 +426,26 @@ class HarnessResultView extends StatelessWidget {
     DetectionLanguage.arabic => strings.langArabic,
     DetectionLanguage.english => strings.langEnglish,
   };
+
+  /// A matched feature in words. Structural features are a fixed set, so
+  /// they are worded; lexicon names and artefacts are shown as the rule
+  /// states them.
+  String _matchedValue(MatchedFeature m) {
+    if (m.kind != MatchedKind.structural) return m.label;
+    for (final f in StructuralFeature.values) {
+      if (f.code == m.label) {
+        return switch (f) {
+          StructuralFeature.hasLink => strings.featLink,
+          StructuralFeature.hasPhone => strings.featPhone,
+          StructuralFeature.hasAmount => strings.featAmount,
+          StructuralFeature.hasHebrew => strings.featHebrew,
+          StructuralFeature.hasArabic => strings.featArabic,
+          StructuralFeature.hasLatin => strings.featLatin,
+        };
+      }
+    }
+    return m.label;
+  }
 
   String _kind(MatchedKind k) => switch (k) {
     MatchedKind.hostname => strings.kindHostname,
@@ -462,6 +541,12 @@ class HarnessResultView extends StatelessWidget {
         key: const Key('result-time'),
         style: theme.textTheme.bodySmall,
       ),
+      if (hostParserLine case final line?)
+        Text(
+          line,
+          key: const Key('result-host-parser'),
+          style: theme.textTheme.bodySmall,
+        ),
     ];
   }
 }
@@ -495,7 +580,7 @@ class _FindingCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(t.matchedLabel, style: theme.textTheme.labelLarge),
             for (final m in f.matched)
-              Text('\u2022 ${view._kind(m.kind)}: ${m.label}'),
+              Text('\u2022 ${view._kind(m.kind)}: ${view._matchedValue(m)}'),
             if (f.distinguishing case final d?)
               _KeyValue(label: t.distinguishingLabel, value: d),
             const Divider(),
