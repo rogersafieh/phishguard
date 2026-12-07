@@ -332,7 +332,7 @@ class _ItemRow extends StatelessWidget {
             ),
           ),
           Text(
-            value.isEmpty ? l10n.communityFieldNone : value,
+            value.isEmpty ? l10n.communityFieldNone : isolateForDisplay(value),
             textDirection: contentDirection(value, Directionality.of(context)),
           ),
           Text(

@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/domain/community/moderation.dart';
 import 'package:phishguard/domain/community/sensitive_info.dart';
 
@@ -120,6 +121,26 @@ void main() {
     await tapScrolled(tester, find.byKey(const Key('report-withdraw')));
     expect(find.byKey(const Key('report-withdrawn')), findsOneWidget);
     expect(submitted(tester), isEmpty);
+  });
+
+  testWidgets('the confirm step isolates links for display only; the report is unchanged (T900)',
+      (tester) async {
+    await startCommunity(tester);
+    await openReport(tester);
+    await writeAndReview(tester, message);
+    final approved = reviewText(tester);
+    expect(approved, isNot(contains(RegExp('[\u2066-\u2069]'))), reason: 'the editable text has no marks');
+
+    await tapScrolled(tester, find.byKey(const Key('report-to-confirm')));
+    final shown = tester.widget<Text>(find.byKey(const Key('report-confirm-text'))).data!;
+    expect(shown, isolateForDisplay(approved));
+    expect(shown, contains('${String.fromCharCode(0x2066)}https://parcel-il.example/'));
+
+    await tapScrolled(tester, find.byKey(const Key('report-consent-box')));
+    await tapScrolled(tester, find.byKey(const Key('report-submit')));
+    final report = submitted(tester).single.report;
+    expect(report.text, approved);
+    expect(report.toJson().toString(), isNot(contains(RegExp('[\u2066-\u2069]'))));
   });
 
   testWidgets('a detail typed back in blocks continuing until removed',

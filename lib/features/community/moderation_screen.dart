@@ -252,7 +252,7 @@ class ReportTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              excerpt,
+              isolateForDisplay(excerpt),
               textDirection: contentDirection(
                 excerpt,
                 Directionality.of(context),

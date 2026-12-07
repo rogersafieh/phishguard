@@ -580,7 +580,8 @@ class _ReportScamScreenState extends ConsumerState<ReportScamScreen> {
           const TrustTierBadge(status: ModerationStatus.pending),
           const SizedBox(height: 12),
           Text(
-            _review.text,
+            // Presentation only: the report itself is `_review.text`.
+            isolateForDisplay(_review.text),
             key: const Key('report-confirm-text'),
             textDirection:
                 contentDirection(_review.text, Directionality.of(context)),
