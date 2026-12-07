@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phishguard/core/errors/app_error.dart';
 import 'package:phishguard/data/urlcheck/url_check_api.dart'
     show kMaxLinkCheckTextLength;
+import 'package:phishguard/domain/analysis/analysis_service.dart';
 import 'package:phishguard/domain/urlcheck/url_check_service.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
+import 'package:phishguard/features/input/input_controller.dart';
 import 'package:phishguard/features/report/risk_level_badge.dart';
 
 import '../../support/harness.dart';
@@ -289,6 +291,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(rig.container.read(urlCheckServiceProvider).text, isNull);
   });
+
+  testWidgets('an AI run started from the link findings is released on back', (
+    tester,
+  ) async {
+    final rig = await openFromLink(tester);
+    rig.container
+        .read(inputControllerProvider.notifier)
+        .onTextChanged('טיוטה של זרימה אחרת');
+    await tapScrolled(
+      tester,
+      find.byKey(const ValueKey('evidence-run-aiAnalysis')),
+    );
+    await tapScrolled(tester, find.text(he.consentConfirmAction));
+    expect(rig.ai.sentTexts, <String>[kMessage]);
+
+    rig.router.pop();
+    await tester.pumpAndSettle();
+    expect(rig.container.read(analysisServiceProvider).requestId, isEmpty);
+    expect(
+      rig.container.read(inputControllerProvider).text,
+      'טיוטה של זרימה אחרת',
+    );
+    // The link findings underneath are untouched.
+    expect(rig.container.read(urlCheckServiceProvider).text, kMessage);
+  });
+
+  testWidgets(
+    'a retry from a failed report is kept for the report underneath',
+    (tester) async {
+      final api = FakeAnalysisApi(error: const NetworkError());
+      final rig = await launchEvidence(tester, ai: api);
+      await rig.runAi(kMessage);
+      rig.router.go('/report');
+      await tester.pumpAndSettle();
+      await tapScrolled(tester, find.byKey(const Key('evidence-open')));
+
+      api.error = null;
+      await tapScrolled(
+        tester,
+        find.byKey(const ValueKey('evidence-run-aiAnalysis')),
+      );
+      await tapScrolled(tester, find.text(he.consentConfirmAction));
+      expect(find.byType(RiskLevelBadge), findsOneWidget);
+
+      rig.router.pop();
+      await tester.pumpAndSettle();
+      // Back on the report, which now shows the retry's result.
+      expect(currentPath(rig.router), '/report');
+      expect(find.byType(RiskLevelBadge), findsOneWidget);
+    },
+  );
 
   testWidgets('the default consent step still opens the report', (
     tester,

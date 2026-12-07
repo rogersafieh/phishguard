@@ -119,6 +119,7 @@ class _EvidenceSummaryScreenState extends ConsumerState<EvidenceSummaryScreen> {
   String? _linkRequestId;
   int? _linkSentAddresses;
   bool _linkStartedHere = false;
+  String? _inputBefore;
 
   @override
   void initState() {
@@ -171,7 +172,12 @@ class _EvidenceSummaryScreenState extends ConsumerState<EvidenceSummaryScreen> {
   // --- running a missing check (FR-27-06) ------------------------------------
 
   Future<void> _runAi() async {
-    // The consent step shows the input controller's text, editable.
+    // The consent step shows the input controller's text, editable. Opened
+    // from the link findings, that holds another flow's text: remember it,
+    // to put it back when this screen is left.
+    if (widget.opening?.aiRequestId == null) {
+      _inputBefore ??= ref.read(inputControllerProvider).text;
+    }
     ref.read(inputControllerProvider.notifier).onTextChanged(_subject);
     final started = await context.push<AiRunStarted>(
       '/consent?returnTo=evidence',
@@ -199,14 +205,24 @@ class _EvidenceSummaryScreenState extends ConsumerState<EvidenceSummaryScreen> {
 
   /// Cancels or clears what this screen started, so a result for this text
   /// does not linger behind a screen that no longer shows it.
+  ///
+  /// A check whose own screen is underneath (the summary was opened from it)
+  /// is left alone: that screen shows the service's latest attempt, which
+  /// may be a retry started here.
   void _releaseOwnRuns() {
+    final opening = widget.opening;
+    if (_inputBefore case final before?) {
+      ref.read(inputControllerProvider.notifier).onTextChanged(before);
+    }
     if (_aiStartedHere &&
+        opening?.aiRequestId == null &&
         ref.read(analysisServiceProvider).requestId == _aiRequestId) {
       ref.read(analysisServiceProvider.notifier)
         ..cancel()
         ..reset();
     }
     if (_linkStartedHere &&
+        opening?.linkRequestId == null &&
         ref.read(urlCheckServiceProvider).requestId == _linkRequestId) {
       ref.read(urlCheckServiceProvider.notifier)
         ..cancel()
