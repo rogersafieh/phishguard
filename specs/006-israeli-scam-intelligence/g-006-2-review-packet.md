@@ -1,5 +1,7 @@
 # G-006-2 review packet: the Feature 006 engine (synthetic only), final, round 15
 
+> **2026-12-07: G-006-2 is recorded**, with each condition re-verified: see [g-006-2-record.md](g-006-2-record.md). The text below is the packet as reviewed.
+
 **Status, 2026-11-26.** For the owner's engine review. **G-006-2 is pending.** The engine
 is **uncommitted** on branch `006-israeli-scam-intelligence` (from `8d8c713`) and
 **hidden**: no screen, route or asset reaches it. **Synthetic fixtures only**; no genuine

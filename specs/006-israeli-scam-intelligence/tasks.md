@@ -2,7 +2,7 @@
 
 **Status, 2026-11-26.** **G-006-1 is recorded**: phase 0 is done and phase 1 (engine,
 **synthetic only**) is authorised locally. Every other task and gate stays
-**pending**. Round 17 (2026-11-26): the owner **authorized the local commits** of the phase 1 work (no push, merge or deployment). G-006-2 itself stays **pending** until the owner records it.
+**pending**. Round 17 (2026-11-26): the owner **authorized the local commits** of the phase 1 work (no push, merge or deployment). G-006-2 itself stays **pending** until the owner records it. **2026-12-07: G-006-2 recorded** ([record](g-006-2-record.md)); G-006-3 to G-006-6 stay pending and FR-26 stays hidden.
 **Round 18 (2026-12-07):** the owner **closed the outreach and research cycle** (external responses: source register §4a; none grants commercial reuse) and moved the project to implementation. Externally blocked tasks are **deferred**, not blocking; Feature 007 (evidence-based security reports) is next.
 Task IDs use the T6xx range so they never collide with Feature 005's T5xx.
 
@@ -18,7 +18,7 @@ Task IDs use the T6xx range so they never collide with Feature 005's T5xx.
 | Gate | Decision | Status |
 |---|---|---|
 | **G-006-1** | Governance: PRD Amendment 004 and constitution v2.4.0 approved (subject to the round 13 corrections, applied); D-006-1 to D-006-5 answered; Principle VIII Reading 1; **permits local engine implementation and synthetic testing**. Does not complete T442, approve any domain or channel-scope record, or approve any genuine rule | **Recorded 2026-11-26** ([record](g-006-1-record.md)) |
-| **G-006-2** | Engine review (after the engine exists): normaliser, extractors, matcher, pack loader, on synthetic tests. Review packet: [g-006-2-review-packet.md](g-006-2-review-packet.md) | **Pending** |
+| **G-006-2** | Engine review (after the engine exists): normaliser, extractors, matcher, pack loader, on synthetic tests. Review packet: [g-006-2-review-packet.md](g-006-2-review-packet.md) | **Recorded 2026-12-07** on the owner's instruction, conditions verified ([record](g-006-2-record.md)); approves the engine only |
 | **G-006-3** | Each admitted rule reviewed by the owner against its retrieved source | **Pending** |
 | **G-006-4** | Three datasets separated; thresholds frozen before the final held-out run | **Pending** |
 | **G-006-5** | Release decision (the capability is hidden until then) | **Pending** |
