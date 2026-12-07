@@ -29,6 +29,7 @@ With the flag off, none of these routes is registered, and S01 shows no entry.
   - `report-reset-automatic`;
   - `report-to-confirm`.
 - **S07c, confirm:**
+  - `report-confirm-text`;
   - `report-consent-box`;
   - `report-submit`, `report-cancel`.
 - **S07d, submitted:**
@@ -41,6 +42,10 @@ With the flag off, none of these routes is registered, and S01 shows no entry.
   - `campaign-<id>`;
   - `moderation-report-<reportId>`;
   - `moderation-review`, `moderation-verify`, `moderation-reject`;
+  - dialogs: `moderation-reason-<reason>`, `citation-publisher`, `citation-title`,
+    `citation-published`, `citation-retrieved`, `citation-reference`,
+    `moderation-reject-note`, `moderation-confirm`;
+  - `moderation-outcome` (the recorded or refused message);
   - `moderation-synthetic-<reportId>`;
   - `tier-badge`.
 

@@ -128,6 +128,19 @@ bool.fromEnvironment('COMMUNITY_REPORTS_DEV');`.
 would not exercise the app's own router, language switch and widgets, and the owner
 asked for the flow in the app on the emulator.
 
+**Update during implementation (synthetic seed)**: the routes and screens stay in
+`lib/` as decided above, but the synthetic reports moved to
+`dev/community/synthetic_reports.dart`, outside `lib/`. Feature 007's invariant "the
+app never builds a synthetic section" bans `synthetic: true` from `lib/`. Keeping a
+synthetic *verified* record out of every build of the app is the stronger choice for
+FR-28 too. The app's development queue therefore starts empty. The seeded queue comes
+from:
+- the development entry point `dev/community/main.dart`
+  (`flutter run -t dev/community/main.dart`), which also enables the routes;
+- the widget and device tests, which inject it through `devQueueFactoryProvider`.
+
+The router and home entry still need `!kReleaseMode`.
+
 ## R8. Interface language
 
 **Decision**: `SharedPreferences` key `ui_language`, values `he` and `en`; an unknown

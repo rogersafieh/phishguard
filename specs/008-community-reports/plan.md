@@ -115,8 +115,7 @@ lib/core/ui/content_direction.dart   # message text direction (NFR-14)
 lib/domain/community/          # FR-28 pure domain
 ├── sensitive_info.dart        # categories, detector, validators
 ├── sanitiser.dart             # placeholders, keep set, residual check
-├── indicators.dart            # host / phone / e-mail extraction from approved text
-├── report.dart                # CommunityReport, provenance, items, toJson
+├── report.dart                # CommunityReport, provenance, items, toJson, indicators
 ├── similarity.dart            # normalisation, fingerprint, Jaccard
 ├── campaigns.dart             # duplicates, union-find grouping, counts per tier
 ├── abuse.dart                 # rate limits, content checks, high-impact hold
@@ -124,12 +123,15 @@ lib/domain/community/          # FR-28 pure domain
 └── dev_queue.dart             # in-memory queue tying it together
 lib/features/community/
 ├── community_dev_flag.dart    # kCommunityReportsDev + provider
-├── community_providers.dart   # queue, reporter pseudonym, clock
+├── community_providers.dart   # queue (empty by default), reporter pseudonym, clock
+├── community_strings.dart     # localised words for the domain's enums
 ├── report_scam_screen.dart    # S07a-d, /community/report
 ├── trust_tier_badge.dart      # word + icon
 ├── moderation_screen.dart     # development tool, /community/moderation
-├── moderation_detail.dart     # one report: provenance, decisions
-└── synthetic_reports.dart     # synthetic seed (labelled)
+└── moderation_detail.dart     # one report: provenance, decisions
+dev/community/                 # outside lib/: never in a build of the app
+├── synthetic_reports.dart     # synthetic seed (labelled)
+└── main.dart                  # development entry point with the seeded queue
 lib/app.dart, lib/main.dart, lib/features/home/home_screen.dart  # wiring
 lib/l10n/app_he.arb, app_en.arb
 test/unit/community/, test/widget/community/, test/unit/settings/, test/widget/settings/
