@@ -1,6 +1,37 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.6.0 → v2.7.0 (MINOR)
+Date: 2026-12-08
+Status: follows from the project owner's instruction of 2026-12-08, which
+authorises PRD Amendment 007 (FR-30) for local development, on-device checks
+and synthetic testing only. Any integration that contacts an organisation, any
+transmission of a reference number, and release are NOT authorised (gates
+G-009-R and G-009-V).
+
+Motivation: PRD Amendment 007
+(docs/PRD_AMENDMENT_007_official_reference_verification.md) adds FR-30, on-device
+extraction of reference numbers quoted in a message (Israel Post item numbers,
+Israel Police traffic fine numbers), documented-format checks, and a handoff to
+the organisation's official site from the app's own list. It is Strategic
+Feature 6 (docs/FUTURE_RESEARCH.md, FR-1).
+
+Principles changed:
+ - VIII (MVP Scope Discipline): FR-30 is a `Should` that MAY be developed and
+   tested and MAY be compiled into development builds behind a development flag
+   that release builds ignore; it MUST NOT be exposed in any release build until
+   G-009-R is recorded. Not an MVP release gate.
+Sections added: "Official reference verification (FR-30)" constraint (nine
+items). The FR-28 constraint gains item 12 (no anonymity claim), at the owner's
+instruction of 2026-12-08; it tightens and does not relax.
+The network-verification clause applies unchanged: a verification adapter that
+contacts an organisation is such a capability and needs all five preconditions
+for that organisation (G-009-V). No principle is removed, inverted or weakened;
+FR-25, FR-26, FR-28 and their gates are untouched. MINOR.
+Artefacts: PRD Amendment 007; specs/009-official-references/*.
+-->
+
+<!--
 Sync Impact Report — v2.5.0 → v2.6.0 (MINOR)
 Date: 2026-12-07
 Status: follows from the project owner's instruction of 2026-12-07, which
@@ -407,6 +438,12 @@ exposed in any release build or user surface, including as an inactive button or
 "coming soon" label, until its release gate (G-008-R in
 specs/008-community-reports/tasks.md) is recorded by the project owner. It is not an
 MVP release gate.
+FR-30 (official reference verification, per PRD Amendment 007) is a `Should`: it MAY be
+developed, evaluated and tested, and MAY be compiled into development builds behind a
+development flag that a release build ignores. It MUST NOT be shipped or exposed in any
+release build or user surface, including as an inactive button or a "coming soon"
+label, until its release gate (G-009-R in specs/009-official-references/tasks.md) is
+recorded by the project owner. It is not an MVP release gate.
 Any request to add work outside this envelope requires an amendment to this constitution
 and a PRD revision before Spec Kit specs for it may be created. An explicitly
 owner-approved PRD Amendment file (docs/PRD_AMENDMENT_NNN_*.md) constitutes a PRD
@@ -640,6 +677,41 @@ fixed deadline.
   11. **Pseudonymous reporter.** Abuse controls MAY use a random reporter pseudonym that
      is not the install token, is never derived from it, and lives only in memory in
      this phase.
+  12. **No anonymity claim.** No surface, document or string may describe the removal
+     of personal details as making a report anonymous or as guaranteeing anonymity.
+     Removal is best effort, and the surfaces say so.
+
+- **Official reference verification (FR-30).**
+  1. **On the device.** Reference numbers are found and format-checked on the device,
+     deterministically, with no AI and no network, in text the user placed in the app.
+  2. **Documented formats only.** A format check exists only where a published standard
+     or official source documents it, and it names that source. No format, length,
+     prefix or checksum may be invented; without a source the result is "no documented
+     format".
+  3. **Five states, kept apart.** Found in the message; the format result; not checked
+     with the organisation (the default); verification unavailable with a reason; a
+     record returned by an authorised integration. A synthetic record MUST be labelled
+     synthetic and MUST NEVER be presented as a verified record.
+  4. **Both rules.** Every surface that shows a reference states that a valid or
+     verified number does not make a message genuine, and that an invalid or missing
+     one does not by itself prove fraud. No reference result is a level, score or
+     verdict, or combined with other evidence into one.
+  5. **No contact with an organisation.** The application holds no adapter that
+     contacts an organisation; its only adapter reports "no authorised integration".
+     No API call, scraping, authentication bypass or enumeration. A real adapter is a
+     network-based verification capability under the clause above and needs, per
+     organisation, all five preconditions (G-009-V).
+  6. **Official destinations.** A destination comes only from the app's own list, with
+     a record of its identification (independent sources, date), and MUST NEVER be
+     derived from a message. Opening one follows a confirmation naming it, opens
+     exactly the listed address with nothing appended, and the platform side refuses
+     any address not on its own list. Links from a message stay inert (Principle III).
+  7. **User-initiated.** Each check, copy and handoff needs the user's explicit action,
+     for one number at a time. No automatic or batch check.
+  8. **Nothing leaves, nothing stays.** No reference number, message text or result is
+     transmitted, persisted or logged.
+  9. **Synthetic only.** Development mocks live outside the application code and use only
+     synthetic numbers and records.
 - **`/v1/check-url` MUST operate with no AI provider configured.** It MUST NOT
   require `ANTHROPIC_API_KEY`, MUST NOT call a provider, and MUST NOT reserve or
   settle AI-provider cost budget. A deployment missing every AI secret MUST still
@@ -752,4 +824,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.6.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07; 2.6.0 follows Amendment 006, authorised 2026-12-07 for local development only) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-07
+**Version**: 2.7.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07; 2.6.0 follows Amendment 006, authorised 2026-12-07 for local development only; 2.7.0 follows Amendment 007, authorised 2026-12-08 for local development only) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-08

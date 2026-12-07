@@ -22,7 +22,7 @@ schemes are kept apart. The application's name does not change.
 | Strategic feature | Engineering milestone | Status |
 |---|---|---|
 | **Strategic Feature 3: Israeli Scam Intelligence** | **Milestone 006** (`specs/006-israeli-scam-intelligence/`) | Specification drafting authorised 2026-11-25; **no implementation before approval** |
-| **Strategic Feature 6: Official Reference Verification** | **Future milestone 009, provisional** | Future research only (FR-1 below) |
+| **Strategic Feature 6: Official Reference Verification** | **Milestone 009** (`specs/009-official-references/`) | Specified under PRD Amendment 007, 2026-12-08: local development and on-device checks only; release needs G-009-R, any integration G-009-V |
 
 Only the numbers the owner has assigned are recorded here; no other strategic
 number is inferred. **Historical note:** earlier approved texts say "Feature 3"
@@ -36,8 +36,13 @@ are left unchanged.
 ## FR-1 — Strategic Feature 6: Official Reference Verification (future milestone 009, provisional)
 
 **Recorded:** 2026-11-24, at the owner's instruction during Feature 005 M0.
-**Status:** future research item. **No research has been done**, and per the
-owner's instruction **none is to be done during Feature 005.**
+**Status (updated 2026-12-08):** specified as milestone 009 under PRD Amendment 007
+(`docs/PRD_AMENDMENT_007_official_reference_verification.md`), for local development,
+on-device checks and synthetic testing only. The on-device part (extraction,
+documented-format checks, official-site handoff) is built behind a development flag
+(gate G-009-R). **Authorised integrations with Israel Post or Israel Police remain
+unresearched and unauthorised** (gate G-009-V); the questions below still apply to
+them.
 
 ### Objective
 
