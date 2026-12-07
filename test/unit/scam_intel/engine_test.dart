@@ -1013,6 +1013,42 @@ void main() {
       ]);
     });
 
+    test('an absent structural feature is a condition, not a matched feature (a display would invert it)', () {
+      // Before round 18 the engine listed it under its feature code, so a
+      // display read "has_link" for a rule that requires NO link.
+      final p = defaultPack(
+        rules: [
+          rule(
+            'b-no-link',
+            tier: 'B',
+            campaign: null,
+            languages: ['en'],
+            distinguishing: 'synthetic: the request comes without a link',
+            all: [lex('request_code'), structural('has_link', expect: false)],
+          ),
+        ],
+        lexicons: [
+          {
+            'name': 'request_code',
+            'sources': ['syn-src-1'],
+            'phrases': {
+              'en': ['reply with the code'],
+            },
+          },
+        ],
+      );
+      final e = engineFor(p);
+      final c = completed(e.check('Please reply with the code now.'));
+      expect(ids(c), ['b-no-link']);
+      expect(c.findings.single.matched.map((m) => m.kind), [
+        MatchedKind.lexicon,
+      ]);
+      expect(
+        ids(completed(e.check('Please reply with the code: https://a.example/'))),
+        isEmpty,
+      );
+    });
+
     test('a rule whose only lexicon condition is negated is invalid (no sourced evidence)', () {
       final p = defaultPack(
         rules: [

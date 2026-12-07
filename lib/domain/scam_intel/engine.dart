@@ -368,7 +368,11 @@ List<MatchedFeature>? _evaluate(
           ),
         };
         if (actual != c.expect) return null;
-        matched.add(MatchedFeature(MatchedKind.structural, c.feature.code));
+        // An absence is a condition, not a matched feature (as for a negated
+        // lexicon): listed under its feature code it would read as present.
+        if (c.expect) {
+          matched.add(MatchedFeature(MatchedKind.structural, c.feature.code));
+        }
     }
   }
   return matched;
