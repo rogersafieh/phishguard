@@ -12,10 +12,13 @@
 // It makes no network request and stores nothing.
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:phishguard/domain/scam_intel/pack.dart';
 import 'package:phishguard/domain/scam_intel/types.dart';
+import 'package:phishguard/features/evidence/evidence_model.dart';
+import 'package:phishguard/features/evidence/evidence_section_card.dart';
+import 'package:phishguard/l10n/app_localizations.dart';
 
+import 'evidence_adapter.dart';
 import 'harness_strings.dart';
 import 'synthetic_pack.dart';
 
@@ -48,7 +51,9 @@ class _ScamIntelHarnessAppState extends State<ScamIntelHarnessApp> {
       title: strings.appTitle,
       locale: Locale(strings.code),
       supportedLocales: const [Locale('he'), Locale('en')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // The app's delegates include the Material ones, and give the FR-27
+      // section card its strings.
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
@@ -320,6 +325,24 @@ class _HarnessScreenState extends State<HarnessScreen> {
                 strings: t,
                 hostParserLine: _parserLine,
               ),
+              // FR-27 (T718): the same outcome as a section of "What the
+              // checks found", through the app's card. Synthetic, so the card
+              // is headed by the synthetic label.
+              const SizedBox(height: 24),
+              Semantics(
+                header: true,
+                child: Text(
+                  t.evidencePreviewHeading,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(height: 8),
+              EvidenceSectionCard(
+                section: HarnessResultView(
+                  outcome: outcome,
+                  strings: t,
+                ).evidenceSection(),
+              ),
             ],
           ],
         ),
@@ -388,6 +411,16 @@ class HarnessResultView extends StatelessWidget {
       ),
     };
   }
+
+  /// This outcome as an FR-27 section (development preview, synthetic).
+  CheckSection evidenceSection() => syntheticEvidenceSection(
+    strings: strings,
+    outcome: outcome,
+    reasonText: _reason,
+    limitationText: _limitation,
+    matchedText: (m) => '${_kind(m.kind)}: ${_matchedValue(m)}',
+    dateText: isoDate,
+  );
 
   String _reason(UnavailableReason r) => switch (r) {
     UnavailableReason.emptyPack => strings.reasonEmptyPack,

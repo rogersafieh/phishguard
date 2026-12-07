@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phishguard/data/scam_intel/pack_loader.dart';
 import 'package:phishguard/domain/scam_intel/pack.dart';
+import 'package:phishguard/l10n/app_localizations.dart';
 
 import '../../dev/scam_intel_harness/harness_app.dart';
 import '../../dev/scam_intel_harness/harness_strings.dart';
@@ -178,7 +179,7 @@ void main() {
       await chooseSample(tester, HarnessSample.noMatch);
       await check(tester);
       expect(find.byKey(const Key('result-none')), findsOneWidget);
-      expect(find.text(en.noneBody), findsOneWidget);
+      expect(inResult(find.text(en.noneBody)), findsOneWidget);
       expect(find.byKey(const Key('result-pack')), findsOneWidget);
       expect(find.text(en.evaluatedOn('2026-12-01')), findsOneWidget);
     });
@@ -347,6 +348,68 @@ void main() {
     });
   });
 
+  group('FR-27 development preview (T718, T719)', () {
+    Finder preview(Finder f) => find.descendant(
+      of: find.byKey(const ValueKey('evidence-section-dev')),
+      matching: f,
+    );
+
+    for (final language in ['he', 'en']) {
+      final app = lookupAppLocalizations(Locale(language));
+      testWidgets('$language: the synthetic section is headed by the synthetic label', (tester) async {
+        await pumpHarness(tester, language: language);
+        await chooseSample(tester, HarnessSample.tierA);
+        await check(tester);
+        expect(find.byKey(const ValueKey('evidence-section-dev')), findsOneWidget);
+        expect(preview(find.byKey(const Key('evidence-synthetic-label'))), findsOneWidget);
+        expect(preview(find.text(app.evidenceSyntheticLabel)), findsOneWidget);
+        // A match is a suspicious indicator, never a verified observation.
+        expect(preview(find.text(app.evidenceClassIndicator)), findsWidgets);
+        expect(preview(find.text(app.evidenceClassObservation)), findsNothing);
+        // No level, no run offer, nothing sent.
+        expect(find.byKey(const ValueKey('evidence-run-dev')), findsNothing);
+      });
+
+      testWidgets('$language: an incomplete check never says "none found" in the preview', (tester) async {
+        await pumpHarness(tester, language: language);
+        await chooseSample(tester, HarnessSample.tooLong);
+        await check(tester);
+        final t = HarnessStrings.of(language);
+        expect(preview(find.text(t.noneBody)), findsNothing);
+        expect(preview(find.text(t.incompleteBody)), findsOneWidget);
+        expect(preview(find.byKey(const Key('evidence-synthetic-label'))), findsOneWidget);
+      });
+
+      testWidgets('$language: the preview text keeps the FR-26-04 wording rule', (tester) async {
+        await pumpHarness(tester, language: language);
+        for (final sample in HarnessSample.values) {
+          await chooseSample(tester, sample);
+          await check(tester);
+          final texts = tester
+              .widgetList<Text>(preview(find.byType(Text)))
+              .map((w) => w.data ?? '')
+              // The synthetic label is an accurate negation ("not real").
+              .where((s) => s != app.evidenceSyntheticLabel);
+          for (final text in texts) {
+            final bad = language == 'en'
+                ? RegExp(r'\b(safe|safety|malicious|verified|confirmed|fraudulent|fake|legitimate|genuine|authentic|trusted|trustworthy|risk|risky|dangerous|score)\b', caseSensitive: false).hasMatch(text)
+                : ['בטוח', 'זדוני', 'מאומת', 'אומת', 'מאושר', 'מזויף', 'אמין', 'אמיתי', 'לגיטימי', 'סיכון', 'מסוכן', 'מרמה'].any(text.contains);
+            // The engine's own negation ("does not mean safe") is allowed.
+            final negation = text == HarnessStrings.of(language).noneBody;
+            expect(bad && !negation, isFalse, reason: '${sample.name}: $text');
+          }
+        }
+      });
+    }
+
+    test('the app never builds a synthetic section', () {
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        expect(f.readAsStringSync().contains('synthetic: true'), isFalse, reason: f.path);
+      }
+    });
+  });
+
   group('wording (FR-26-04) over every harness string', () {
     final prohibitedEn = RegExp(
       r'\b(safe|safety|malicious|verified|confirmed|fraudulent|fake|legitimate|genuine|authentic|trusted|trustworthy|risk|risky|dangerous|score)\b',
@@ -441,9 +504,9 @@ void main() {
       expect(main.contains('scam_intel'), isFalse);
     });
 
-    test('the harness imports only Flutter, the engine and its own files', () {
+    test('the harness imports only Flutter, the engine, the FR-27 section card and its own files', () {
       final allowed = RegExp(
-        r'^(dart:(convert|typed_data)|package:flutter/material\.dart|package:flutter_localizations/flutter_localizations\.dart|package:phishguard/domain/scam_intel/[a-z_]+\.dart|package:phishguard/data/scam_intel/pack_loader\.dart|package:phishguard/data/intel/ada_host_parser\.dart|package:phishguard/domain/intel/hostname/whatwg_host_parser\.dart|[a-z_]+\.dart)$',
+        r'^(dart:(convert|typed_data)|package:flutter/material\.dart|package:phishguard/features/evidence/(evidence_model|evidence_section_card)\.dart|package:phishguard/l10n/app_localizations\.dart|package:flutter_localizations/flutter_localizations\.dart|package:phishguard/domain/scam_intel/[a-z_]+\.dart|package:phishguard/data/scam_intel/pack_loader\.dart|package:phishguard/data/intel/ada_host_parser\.dart|package:phishguard/domain/intel/hostname/whatwg_host_parser\.dart|[a-z_]+\.dart)$',
       );
       for (final f in harnessFiles()) {
         for (final m in RegExp(r"^import\s+'([^']+)'", multiLine: true)

@@ -99,6 +99,10 @@ final class HarnessStrings {
     required this.packInfo,
     required this.evaluatedOn,
     required this.clockFloorNote,
+    required this.evidencePreviewHeading,
+    required this.evidenceSectionTitle,
+    required this.evidenceScope,
+    required this.evidenceRanOnDevice,
   });
 
   /// The language code (`he` or `en`).
@@ -199,6 +203,12 @@ final class HarnessStrings {
   final String Function(String date) evaluatedOn;
   final String clockFloorNote;
 
+  // FR-27 development preview of the evidence summary section.
+  final String evidencePreviewHeading;
+  final String evidenceSectionTitle;
+  final String evidenceScope;
+  final String evidenceRanOnDevice;
+
   /// Keys whose text may contain a prohibited word because it is an accurate
   /// NEGATION (FR-26-04, first permitted family).
   static const negationKeys = {'noneBody'};
@@ -294,6 +304,10 @@ final class HarnessStrings {
     'packInfo': packInfo('v', 'd', 1, 2),
     'evaluatedOn': evaluatedOn('d'),
     'clockFloorNote': clockFloorNote,
+    'evidencePreviewHeading': evidencePreviewHeading,
+    'evidenceSectionTitle': evidenceSectionTitle,
+    'evidenceScope': evidenceScope,
+    'evidenceRanOnDevice': evidenceRanOnDevice,
   };
 
   /// English.
@@ -422,6 +436,10 @@ final class HarnessStrings {
         'Synthetic pack $v, built $d; $a of $t rules applied.',
     evaluatedOn: (d) => 'Rules judged against $d.',
     clockFloorNote: '(A lower bound later than the device date was used.)',
+    evidencePreviewHeading: 'How this check would appear in "What the checks found" (development preview)',
+    evidenceSectionTitle: 'Scam-pattern check (synthetic rules)',
+    evidenceScope: 'Compares the text with documented scam patterns from a synthetic rule list. It does not open links and sends nothing.',
+    evidenceRanOnDevice: 'On this device, with no network request',
   );
 
   /// Hebrew (primary).
@@ -530,6 +548,10 @@ final class HarnessStrings {
     evaluatedOn: (d) =>
         '\u05D4\u05DB\u05DC\u05DC\u05D9\u05DD \u05E0\u05D1\u05D3\u05E7\u05D5 \u05DE\u05D5\u05DC \u05D4\u05EA\u05D0\u05E8\u05D9\u05DA $d.',
     clockFloorNote: '(\u05E0\u05E2\u05E9\u05D4 \u05E9\u05D9\u05DE\u05D5\u05E9 \u05D1\u05D2\u05D1\u05D5\u05DC \u05EA\u05D7\u05EA\u05D5\u05DF \u05DE\u05D0\u05D5\u05D7\u05E8 \u05DE\u05EA\u05D0\u05E8\u05D9\u05DA \u05D4\u05DE\u05DB\u05E9\u05D9\u05E8.)',
+    evidencePreviewHeading: '\u05DB\u05DA \u05D4\u05D1\u05D3\u05D9\u05E7\u05D4 \u05D4\u05D6\u05D5 \u05EA\u05D5\u05E4\u05D9\u05E2 \u05D1\u05F4\u05DE\u05D4 \u05DE\u05E6\u05D0\u05D5 \u05D4\u05D1\u05D3\u05D9\u05E7\u05D5\u05EA\u05F4 (\u05EA\u05E6\u05D5\u05D2\u05D4 \u05DC\u05E4\u05D9\u05EA\u05D5\u05D7)',
+    evidenceSectionTitle: '\u05D1\u05D3\u05D9\u05E7\u05EA \u05D3\u05E4\u05D5\u05E1\u05D9 \u05D4\u05D5\u05E0\u05D0\u05D4 (\u05DB\u05DC\u05DC\u05D9\u05DD \u05E1\u05D9\u05E0\u05EA\u05D8\u05D9\u05D9\u05DD)',
+    evidenceScope: '\u05DE\u05E9\u05D5\u05D5\u05D4 \u05D0\u05EA \u05D4\u05D8\u05E7\u05E1\u05D8 \u05DC\u05D3\u05E4\u05D5\u05E1\u05D9 \u05D4\u05D5\u05E0\u05D0\u05D4 \u05DE\u05EA\u05D5\u05E2\u05D3\u05D9\u05DD \u05DE\u05EA\u05D5\u05DA \u05E8\u05E9\u05D9\u05DE\u05EA \u05DB\u05DC\u05DC\u05D9\u05DD \u05E1\u05D9\u05E0\u05EA\u05D8\u05D9\u05EA. \u05D0\u05D9\u05E0\u05D4 \u05E4\u05D5\u05EA\u05D7\u05EA \u05E7\u05D9\u05E9\u05D5\u05E8\u05D9\u05DD \u05D5\u05D0\u05D9\u05E0\u05D4 \u05E9\u05D5\u05DC\u05D7\u05EA \u05D3\u05D1\u05E8.',
+    evidenceRanOnDevice: '\u05D1\u05DE\u05DB\u05E9\u05D9\u05E8 \u05D4\u05D6\u05D4, \u05DC\u05DC\u05D0 \u05E4\u05E0\u05D9\u05D9\u05D4 \u05DC\u05E8\u05E9\u05EA',
   );
 
   /// The strings for [code], Hebrew by default.
