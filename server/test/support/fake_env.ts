@@ -171,7 +171,7 @@ export function bucketEnv(
     ANTHROPIC_API_KEY: options.apiKey ?? '',
     DAILY_CEILING_CENTS: '500',
     IP_LIMIT_PER_HOUR: '60',
-    DISABLED: overrides.disabled ?? 'false',
+    DISABLED: 'false',
     ALERT_WEBHOOK_URL: '',
   } as unknown as Env;
 
