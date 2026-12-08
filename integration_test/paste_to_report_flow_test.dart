@@ -419,6 +419,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(api.sentBodies, isEmpty, reason: 'editing is not consent');
 
+        // Close the soft keyboard first, as a user would to reach the button.
+        // With the field still focused the keyboard resizes the screen under
+        // the tap, which then lands beside the button (a flake seen on the
+        // emulator before Feature 010 as well).
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
         await tapLabel(tester, l10n.consentConfirmAction);
         return api;
       }
