@@ -193,6 +193,45 @@ class PrivacyLogInterceptor extends Interceptor {
   }
 }
 
+/// Refuses every request, before anything is sent, when the build has no
+/// server address (Feature 010, T1013).
+///
+/// Without it a build made without `--dart-define=API_BASE_URL=...` sent a
+/// relative request that failed as a connection error, and the user read "no
+/// connection" when the truth is "this build has no service". The refusal is
+/// the server's own NOT_CONFIGURED envelope, so it maps to
+/// [NotConfiguredError] and reaches the same screens and words as a server
+/// that has no AI key.
+@visibleForTesting
+class NotConfiguredInterceptor extends Interceptor {
+  /// Creates the interceptor.
+  const NotConfiguredInterceptor();
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final data = options.data;
+    final requestId =
+        data is Map && data['requestId'] is String ? data['requestId'] : '-';
+    handler.reject(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: options,
+          statusCode: 503,
+          data: <String, dynamic>{
+            'error': <String, dynamic>{
+              'code': 'NOT_CONFIGURED',
+              'message': 'This build has no server address.',
+              'requestId': requestId,
+            },
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// Provides the single configured [Dio] instance.
 final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(
@@ -204,6 +243,9 @@ final dioProvider = Provider<Dio>((ref) {
   )..interceptors.add(PrivacyLogInterceptor());
   // Injected at build time via --dart-define; empty in unconfigured runs.
   dio.options.baseUrl = Env.apiBaseUrl;
+  if (!Env.isConfigured) {
+    dio.interceptors.add(const NotConfiguredInterceptor());
+  }
   ref.onDispose(dio.close);
   return dio;
 });
