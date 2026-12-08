@@ -25,6 +25,12 @@
 /// different text: there is no pending decision to mis-apply (one is minted
 /// from the live field value at the moment of the tap), and no consent screen
 /// survives an intake to be tapped.
+///
+/// Feature 011: a shared **screenshot** follows rules 1, 3, 4 and 6 too. The
+/// previous session's text and picture are dropped, the picture lands on the
+/// screenshot screen, and nothing happens to it until the user asks for its
+/// text to be read, on the phone. It never reaches a request; only text the
+/// user later approves on the consent step can.
 library;
 
 import 'dart:async';
@@ -35,6 +41,7 @@ import 'package:go_router/go_router.dart';
 import 'package:phishguard/data/sharing/shared_text_channel.dart';
 import 'package:phishguard/domain/analysis/analysis_service.dart';
 import 'package:phishguard/features/input/input_controller.dart';
+import 'package:phishguard/features/screenshot/screenshot_session.dart';
 import 'package:phishguard/features/sharing/shared_text_origin.dart';
 
 /// Listens for shared text and routes it, wrapping [child].
@@ -61,7 +68,7 @@ class SharedTextListener extends ConsumerStatefulWidget {
 }
 
 class _SharedTextListenerState extends ConsumerState<SharedTextListener> {
-  StreamSubscription<SharedTextIntake>? _subscription;
+  StreamSubscription<SharedIntake>? _subscription;
 
   /// Highest id already acted on. Ids are positive, so 0 accepts the first.
   int _lastHandledId = 0;
@@ -94,12 +101,33 @@ class _SharedTextListenerState extends ConsumerState<SharedTextListener> {
     _handle(intake);
   }
 
-  void _handle(SharedTextIntake intake) {
+  void _handle(SharedIntake intake) {
     if (intake.id <= _lastHandledId) {
       return; // Already handled: a push and a pull carrying the same share.
     }
     _lastHandledId = intake.id;
 
+    switch (intake) {
+      case SharedTextIntake():
+        _handleText(intake);
+      case SharedImageIntake():
+        _handleImage(intake);
+    }
+  }
+
+  void _handleImage(SharedImageIntake intake) {
+    ref.read(analysisServiceProvider.notifier)
+      ..cancel() // no-op unless pending
+      ..reset(); // clears a terminal attempt
+    ref.read(inputControllerProvider.notifier).reset(); // also drops a picture
+    ref.read(sharedTextOriginProvider.notifier).clear();
+    ref
+        .read(screenshotSessionProvider.notifier)
+        .receive(picture: intake.picture, refusal: intake.refusal);
+    widget.router.go('/screenshot');
+  }
+
+  void _handleText(SharedTextIntake intake) {
     if (intake.text.trim().isEmpty) {
       return; // Nothing to check; leave the draft and the route alone.
     }
@@ -110,6 +138,8 @@ class _SharedTextListenerState extends ConsumerState<SharedTextListener> {
       ..cancel() // no-op unless pending
       ..reset(); // clears a terminal attempt
 
+    // A picture from an earlier screenshot check no longer matches the text.
+    ref.read(screenshotSessionProvider.notifier).clear();
     ref
       ..read(inputControllerProvider.notifier).onTextChanged(intake.text)
       ..read(sharedTextOriginProvider.notifier).origin = intake.source;

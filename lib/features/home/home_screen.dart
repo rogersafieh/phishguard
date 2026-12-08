@@ -67,6 +67,21 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 20),
 
               AppSecondaryButton(
+                key: const Key('home-check-screenshot'),
+                label: l10n.homeCheckScreenshotAction,
+                icon: Icons.screenshot_outlined,
+                onPressed: () => startScreenshotCheck(ref, context),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.homeCheckScreenshotHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              AppSecondaryButton(
                 label: l10n.homeCheckLinkAction,
                 icon: Icons.link_outlined,
                 onPressed: () => startLinkCheck(context),
@@ -122,6 +137,21 @@ class HomeScreen extends ConsumerWidget {
                   ],
                 ),
               ],
+              const SizedBox(height: 16),
+              // The notices of the bundled open-source components (ada, the
+              // OCR engine and its libraries); libjpeg's licence requires
+              // its acknowledgement in the app's documentation.
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('home-licences'),
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'PhishGuard AI',
+                  ),
+                  child: Text(l10n.homeLicencesAction),
+                ),
+              ),
             ],
           ),
         ),

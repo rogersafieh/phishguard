@@ -53,6 +53,18 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
 
+            <!-- Feature 011 (PRD Amendment 008, FR-03): appear in the share
+                 sheet for a screenshot the user chose to share, PNG or JPEG.
+                 Receiving it needs no permission: the sender grants read access
+                 to that one picture. The app reads its text on the phone only
+                 after the user asks it to, and never sends the picture. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/png"/>
+                <data android:mimeType="image/jpeg"/>
+            </intent-filter>
+
             <!-- FR-23.2: appear in the text-selection action menu where the
                  source app and OEM support it. PhishGuard never returns a
                  result, so the selected text is never rewritten (AC-08).

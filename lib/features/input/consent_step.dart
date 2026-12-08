@@ -38,6 +38,7 @@ import 'package:phishguard/domain/analysis/consent_decision.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/input/input_controller.dart';
+import 'package:phishguard/features/screenshot/screenshot_session.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
 /// The consent / preview step.
@@ -84,6 +85,10 @@ class _ConsentStepState extends ConsumerState<ConsentStep> {
     // action keeps consent and report in step (FR-009).
     final pending = ref.watch(analysisServiceProvider).isPending;
     final canConfirm = message.isSubmittable && !offline && !pending;
+    // Feature 011: text read from a screenshot. Say plainly that the picture
+    // is not part of the upload (FR-04: see exactly what is sent).
+    final fromScreenshot =
+        textCameFromScreenshot(ref.watch(screenshotSessionProvider));
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.consentTitle)),
@@ -104,6 +109,12 @@ class _ConsentStepState extends ConsumerState<ConsentStep> {
                 icon: Icons.warning_amber_outlined,
                 emphasis: true,
               ),
+              if (fromScreenshot)
+                AppNotice(
+                  key: const Key('consent-picture-not-sent'),
+                  message: l10n.consentPictureNotSentNotice,
+                  icon: Icons.image_not_supported_outlined,
+                ),
 
               // T090: the preview IS the editable source of truth. Only this
               // field's value at confirmation time is eligible for upload.

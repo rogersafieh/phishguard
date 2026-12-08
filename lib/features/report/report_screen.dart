@@ -36,6 +36,7 @@ import 'package:phishguard/features/input/input_controller.dart';
 import 'package:phishguard/features/report/post_exposure_sheet.dart';
 import 'package:phishguard/features/report/report_controller.dart';
 import 'package:phishguard/features/report/risk_level_badge.dart';
+import 'package:phishguard/features/report/share_warning.dart';
 import 'package:phishguard/features/report/view_text_modal.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
@@ -178,6 +179,18 @@ class _ReportView extends ConsumerWidget {
                 l10n.reportIndependentVerification,
                 style: theme.textTheme.bodyMedium,
               ),
+              // FR-16: warn someone else without passing the message on.
+              // Fixed sentences only; previewed before the share sheet opens.
+              if (offersShareableWarning(report.riskLevel)) ...<Widget>[
+                const SizedBox(height: 12),
+                AppSecondaryButton(
+                  key: const Key('share-warning-open'),
+                  label: l10n.shareWarningAction,
+                  icon: Icons.share_outlined,
+                  onPressed: () =>
+                      unawaited(showShareWarningSheet(context, ref, report)),
+                ),
+              ],
             ],
           ),
 

@@ -16,6 +16,8 @@ import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/core/ui/content_direction.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
 import 'package:phishguard/features/input/input_controller.dart';
+import 'package:phishguard/features/screenshot/screenshot_screen.dart';
+import 'package:phishguard/features/screenshot/screenshot_session.dart';
 import 'package:phishguard/features/sharing/shared_text_origin.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
 
@@ -57,6 +59,11 @@ class _InputScreenState extends ConsumerState<InputScreen> {
     // clears a notice that would no longer describe anything.
     final fromAnotherApp =
         ref.watch(sharedTextOriginProvider) != null && message.text.isNotEmpty;
+    // Feature 011: text read from a screenshot is unverified; say so, and keep
+    // the picture one tap away for comparison while editing.
+    final screenshot = ref.watch(screenshotSessionProvider);
+    final fromScreenshot =
+        textCameFromScreenshot(screenshot) && message.text.isNotEmpty;
 
     // Keep the field in step with session state when it was changed elsewhere
     // (e.g. edited in the consent preview, then "back to editing").
@@ -138,6 +145,25 @@ class _InputScreenState extends ConsumerState<InputScreen> {
                   message: l10n.inputFromSharedAppNotice,
                   icon: Icons.share_outlined,
                 ),
+              if (fromScreenshot) ...<Widget>[
+                AppNotice(
+                  key: const Key('input-from-screenshot'),
+                  message: l10n.inputFromScreenshotNotice,
+                  icon: Icons.document_scanner_outlined,
+                  emphasis: true,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('input-compare-picture'),
+                    onPressed: () => unawaited(
+                      showPictureViewer(context, screenshot.picture!),
+                    ),
+                    icon: const Icon(Icons.image_search_outlined),
+                    label: Text(l10n.inputComparePictureAction),
+                  ),
+                ),
+              ],
               AppNotice(
                 message: l10n.inputNothingSentYetNotice,
                 icon: Icons.lock_outline,

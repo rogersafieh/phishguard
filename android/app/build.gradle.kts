@@ -47,6 +47,14 @@ android {
     }
 }
 
+// Feature 011 (PRD Amendment 008): on-device OCR. The Tesseract4Android AAR
+// is vendored with its SHA-256 recorded in third_party/tesseract/README.md, so
+// a build never fetches it. androidx.annotation is its only dependency, and
+// the Flutter embedding already brings it.
+dependencies {
+    implementation(files("libs/tesseract4android-4.9.0.aar"))
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

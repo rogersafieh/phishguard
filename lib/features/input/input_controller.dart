@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phishguard/domain/analysis/pasted_message.dart';
+import 'package:phishguard/features/screenshot/screenshot_session.dart';
 
 /// Owns the editable suspicious text for the current session.
 class InputController extends Notifier<PastedMessage> {
@@ -36,8 +37,12 @@ class InputController extends Notifier<PastedMessage> {
   /// Drops the whole message, for when the user leaves the flow.
   ///
   /// Called on the way back to Home so the suspicious text does not linger in
-  /// memory behind a screen that no longer displays it.
-  void reset() => state = PastedMessage.empty();
+  /// memory behind a screen that no longer displays it. A screenshot the text
+  /// was read from goes with it (Feature 011, Constitution VI).
+  void reset() {
+    state = PastedMessage.empty();
+    ref.read(screenshotSessionProvider.notifier).clear();
+  }
 }
 
 /// Provides the session's editable [PastedMessage].

@@ -1,13 +1,19 @@
 package com.example.phishguard
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Hosts the Flutter engine and hands it text the user shared into the app.
@@ -38,11 +44,30 @@ import io.flutter.plugin.common.MethodChannel
  * message can never be opened from here, and nothing is appended to the
  * listed one. Until gate G-009-R it works only in a debuggable build, which
  * mirrors the Dart gate (`kReleaseMode`).
+ *
+ * Feature 011 (PRD Amendment 008):
+ *
+ *  - **A screenshot shared into the app** (`ACTION_SEND`, `image/png` or
+ *    `image/jpeg`) is read into memory by [ImageIntake] on [worker] and handed
+ *    to Dart through the same once-only parking as text, under [KEY_IMAGE].
+ *    Like shared text, it only opens the screen; reading its text needs the
+ *    user's tap, and the picture itself is never sent anywhere.
+ *  - **[ScreenshotOcr]** owns the `phishguard/screenshot` channel: the photo
+ *    picker and the on-device reading.
+ *  - **FR-16:** `phishguard/share_out` opens the system share sheet for a
+ *    warning text Dart built from fixed sentences. The user picks the app and
+ *    the person; nothing is chosen for them, and nothing is sent by the app.
  */
 class MainActivity : FlutterActivity() {
 
     private var channel: MethodChannel? = null
     private var officialSiteChannel: MethodChannel? = null
+    private var shareOutChannel: MethodChannel? = null
+    private var screenshotOcr: ScreenshotOcr? = null
+
+    /** One background thread for reading pictures and recognising text. */
+    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
 
     /** The most recent captured share, until Dart takes it. */
     private var pending: Map<String, Any?>? = null
@@ -56,6 +81,10 @@ class MainActivity : FlutterActivity() {
         officialSiteChannel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OFFICIAL_SITE_CHANNEL)
                 .apply { setMethodCallHandler(::onOfficialSiteCall) }
+        shareOutChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_OUT_CHANNEL)
+                .apply { setMethodCallHandler(::onShareOutCall) }
+        screenshotOcr = ScreenshotOcr(this, flutterEngine.dartExecutor.binaryMessenger, worker)
         capture(intent)
     }
 
@@ -64,7 +93,25 @@ class MainActivity : FlutterActivity() {
         channel = null
         officialSiteChannel?.setMethodCallHandler(null)
         officialSiteChannel = null
+        shareOutChannel?.setMethodCallHandler(null)
+        shareOutChannel = null
+        screenshotOcr?.dispose()
+        screenshotOcr = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        worker.shutdown()
+    }
+
+    @Deprecated("FlutterActivity still delivers picker results here.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (screenshotOcr?.onActivityResult(requestCode, resultCode, data) == true) {
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -117,6 +164,41 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
+     * FR-16: opens the system share sheet for a warning text.
+     *
+     * Dart builds the text from fixed sentences (no message, link, name or
+     * number). The chooser lets the user pick the app and the person; nothing
+     * is preselected. Returns false when nothing could open it.
+     */
+    private fun onShareOutCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method != METHOD_SHARE_TEXT) {
+            result.notImplemented()
+            return
+        }
+        val text = call.argument<String>(KEY_TEXT)
+        val title = call.argument<String>(KEY_TITLE)
+        if (text.isNullOrBlank() || text.length > MAX_SHARE_OUT_LENGTH) {
+            result.success(false)
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+        // PhishGuard accepts shared text itself; offering it here would only
+        // loop the warning back into the input.
+        val chooser = Intent.createChooser(send, title).putExtra(
+            Intent.EXTRA_EXCLUDE_COMPONENTS,
+            arrayOf(ComponentName(this, MainActivity::class.java)),
+        )
+        try {
+            startActivity(chooser)
+            result.success(true)
+        } catch (e: ActivityNotFoundException) {
+            result.success(false)
+        }
+    }
+
+    /**
      * Parks the shared text carried by [intent], if any.
      *
      * Returns true only when a new payload was parked. An intent is stamped
@@ -130,6 +212,10 @@ class MainActivity : FlutterActivity() {
     private fun capture(intent: Intent?): Boolean {
         if (intent == null || intent.getBooleanExtra(EXTRA_CONSUMED, false)) {
             return false
+        }
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
+            captureImage(intent)
+            return false // parked and pushed once the picture has been read
         }
         val source = when (intent.action) {
             Intent.ACTION_SEND -> SOURCE_SHARE
@@ -154,6 +240,39 @@ class MainActivity : FlutterActivity() {
             KEY_SOURCE to source,
         )
         return true
+    }
+
+    /**
+     * Feature 011: reads a shared screenshot into memory, off the UI thread,
+     * then parks and pushes it like shared text. A picture that fails the
+     * checks is still handed over, as a refusal with its reason, so the user
+     * learns why nothing happened. A caption shared with it is ignored.
+     */
+    private fun captureImage(intent: Intent) {
+        val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        intent.putExtra(EXTRA_CONSUMED, true)
+        val id = nextId++
+        val resolver = contentResolver
+        worker.execute {
+            val outcome = if (uri == null) {
+                ImageIntake.Refused(ImageIntake.REASON_UNREADABLE)
+            } else {
+                ImageIntake.read(resolver, uri)
+            }
+            main.post {
+                pending = mapOf(
+                    KEY_ID to id,
+                    KEY_SOURCE to SOURCE_SHARE,
+                    KEY_IMAGE to outcome.toMap(),
+                )
+                push()
+            }
+        }
     }
 
     /** Pushes the parked payload to Dart, clearing it once Dart acknowledges. */
@@ -187,6 +306,7 @@ class MainActivity : FlutterActivity() {
         const val KEY_ID = "id"
         const val KEY_TEXT = "text"
         const val KEY_SOURCE = "source"
+        const val KEY_IMAGE = "image"
 
         const val SOURCE_SHARE = "share"
         const val SOURCE_PROCESS_TEXT = "processText"
@@ -197,6 +317,13 @@ class MainActivity : FlutterActivity() {
         const val OFFICIAL_SITE_CHANNEL = "phishguard/official_site"
         const val METHOD_OPEN_OFFICIAL_SITE = "open"
         const val KEY_DESTINATION_ID = "id"
+
+        const val SHARE_OUT_CHANNEL = "phishguard/share_out"
+        const val METHOD_SHARE_TEXT = "shareText"
+        const val KEY_TITLE = "title"
+
+        /** The warning is a few sentences; anything longer is not one. */
+        const val MAX_SHARE_OUT_LENGTH = 4000
 
         /**
          * FR-30-15: the official destinations, by id. Must equal the Dart

@@ -28,6 +28,7 @@ import 'package:phishguard/features/references/reference_detail_screen.dart';
 import 'package:phishguard/features/references/reference_state_row.dart';
 import 'package:phishguard/features/references/references_dev_flag.dart';
 import 'package:phishguard/features/report/report_screen.dart';
+import 'package:phishguard/features/screenshot/screenshot_screen.dart';
 import 'package:phishguard/features/settings/app_language.dart';
 import 'package:phishguard/features/sharing/shared_text_listener.dart';
 import 'package:phishguard/l10n/app_localizations.dart';
@@ -130,6 +131,13 @@ GoRouter createAppRouter({
                 returnToEvidence:
                     state.uri.queryParameters['returnTo'] == 'evidence',
               ),
+            ),
+            // FR-03, FR-05 (PRD Amendment 008): check a screenshot. Reading
+            // is on the device, so it works offline; the shell's banner only
+            // matters for the consent step that follows.
+            GoRoute(
+              path: '/screenshot',
+              builder: (context, state) => const ScreenshotScreen(),
             ),
           ],
         ),

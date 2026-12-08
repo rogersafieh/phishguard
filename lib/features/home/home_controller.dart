@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/features/input/input_controller.dart';
+import 'package:phishguard/features/screenshot/screenshot_session.dart';
 
 /// Starts a new check: clears any text left over from a previous session and
 /// opens the input screen.
@@ -20,6 +21,15 @@ import 'package:phishguard/features/input/input_controller.dart';
 void startNewCheck(WidgetRef ref, BuildContext context) {
   ref.read(inputControllerProvider.notifier).reset();
   unawaited(context.push('/input'));
+}
+
+/// Starts a screenshot check (FR-03, PRD Amendment 008): clears the previous
+/// session's text and picture, then opens the screenshot screen. Opening it
+/// reads nothing and sends nothing.
+void startScreenshotCheck(WidgetRef ref, BuildContext context) {
+  ref.read(inputControllerProvider.notifier).reset();
+  ref.read(screenshotSessionProvider.notifier).clear();
+  unawaited(context.push('/screenshot'));
 }
 
 /// Opens the AI-free link check (FR-24).

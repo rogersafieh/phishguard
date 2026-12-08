@@ -7,6 +7,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phishguard/data/ocr/screenshot_channel.dart';
 import 'package:phishguard/data/sharing/shared_text_channel.dart';
 
 void main() {
@@ -116,6 +117,58 @@ void main() {
     });
   });
 
+  group('a shared picture (Feature 011)', () {
+    final png = Uint8List.fromList(<int>[0x89, 0x50, 0x4E, 0x47]);
+
+    test('a checked picture decodes as an image intake', () {
+      final intake = SharedIntake.tryDecode(<Object?, Object?>{
+        'id': 21,
+        'source': 'share',
+        'image': <Object?, Object?>{
+          'status': 'picked',
+          'bytes': png,
+          'width': 1080,
+          'height': 2400,
+        },
+      });
+      expect(intake, isA<SharedImageIntake>());
+      final image = intake! as SharedImageIntake;
+      expect(image.id, 21);
+      expect(image.picture!.width, 1080);
+      expect(image.refusal, isNull);
+    });
+
+    test('a refused picture carries the reason, never bytes', () {
+      final intake = SharedIntake.tryDecode(<Object?, Object?>{
+        'id': 22,
+        'image': <Object?, Object?>{'status': 'refused', 'reason': 'too_large'},
+      });
+      final image = intake! as SharedImageIntake;
+      expect(image.picture, isNull);
+      expect(image.refusal, ImageRefusal.tooLarge);
+    });
+
+    test('a picture payload without an id is dropped', () {
+      expect(
+        SharedIntake.tryDecode(<Object?, Object?>{
+          'image': <Object?, Object?>{'status': 'refused'},
+        }),
+        isNull,
+      );
+    });
+
+    test('text payloads still decode as text', () {
+      expect(
+        SharedIntake.tryDecode(<Object?, Object?>{
+          'id': 23,
+          'text': shared,
+          'source': 'share',
+        }),
+        isA<SharedTextIntake>(),
+      );
+    });
+  });
+
   group('PlatformSharedTextChannel over a mock platform side', () {
     TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -140,7 +193,7 @@ void main() {
       final intake = await PlatformSharedTextChannel().takePending();
 
       expect(intake!.id, 11);
-      expect(intake.text, shared);
+      expect((intake as SharedTextIntake).text, shared);
     });
 
     test('takePending is null on a normal launch', () async {
@@ -161,7 +214,7 @@ void main() {
     test('an incoming onSharedText call reaches the stream', () async {
       final subject = PlatformSharedTextChannel();
       addTearDown(subject.dispose);
-      final received = <SharedTextIntake>[];
+      final received = <SharedIntake>[];
       final subscription = subject.incoming.listen(received.add);
       addTearDown(subscription.cancel);
 
@@ -185,7 +238,7 @@ void main() {
     test('a malformed incoming call is dropped, not forwarded', () async {
       final subject = PlatformSharedTextChannel();
       addTearDown(subject.dispose);
-      final received = <SharedTextIntake>[];
+      final received = <SharedIntake>[];
       final subscription = subject.incoming.listen(received.add);
       addTearDown(subscription.cancel);
 
