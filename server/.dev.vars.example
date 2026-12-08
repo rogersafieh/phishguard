@@ -7,9 +7,11 @@
 # never in the client bundle (Constitution III, NFR-04). (Owner task T011.)
 ANTHROPIC_API_KEY=
 
-# Global daily spend ceiling in whole cents (e.g. 500 = $5.00/day).
-# Local-dev placeholder; production value decided by owner task T012.
-DAILY_CEILING_CENTS=500
+# Global daily spend ceiling in whole cents. 50 = $0.50 a day: the owner's
+# approved budget for the first AI tests (2026-12-08). Unset or unreadable, the
+# Worker also uses 50. `npm run dev:real-test` forces 50 whatever this says.
+# The beta value is decided by owner task T012.
+DAILY_CEILING_CENTS=50
 
 # Per-IP backup limiter: requests allowed per hour per client IP.
 # Local-dev placeholder; production value decided by owner task T013.
@@ -28,11 +30,15 @@ DISABLED=false
 # An alert carries the UTC day, the threshold, the spend and the ceiling:
 # never a message, request id, install token or IP address. Alerts never
 # change a decision: the ceiling and DISABLED work exactly as without them.
-SPEND_ALERT_PERCENTS=
+# Approved for the first AI tests (2026-12-08): 50,80,100, with no webhook.
+# Each check reserves 6 cents before it runs and the ceiling refuses one that
+# could cross it, so settled spend stops just under the ceiling: at the
+# ceiling, the alert you see is the "ceiling_reached" one.
+SPEND_ALERT_PERCENTS=50,80,100
 
 # Optional: where spending alerts are POSTed, as JSON {"text": ..., "alert": {...}}
 # (Slack-compatible). https:// only; http:// only to 127.0.0.1 or localhost,
 # for local tests. A secret: in production set it with
 # `npx wrangler secret put ALERT_WEBHOOK_URL`. It is never logged. Blank: the
-# log line only.
+# log line only. Approved for the first AI tests: blank (no external webhook).
 ALERT_WEBHOOK_URL=

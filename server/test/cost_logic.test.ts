@@ -6,6 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CEILING_FALLBACK_CENTS,
   initialState,
   nextUtcMidnightIso,
   reconcile,
@@ -147,9 +148,13 @@ describe('helpers', () => {
     assert.equal(nextUtcMidnightIso(T0), '2026-06-16T00:00:00.000Z');
   });
 
-  it('resolveCeilingCents falls back on bad input', () => {
+  it('resolveCeilingCents falls back on bad input to the approved 50-cent test budget', () => {
+    assert.equal(CEILING_FALLBACK_CENTS, 50);
     assert.equal(resolveCeilingCents('500'), 500);
-    assert.equal(resolveCeilingCents(undefined), 500);
-    assert.equal(resolveCeilingCents('0'), 500);
+    assert.equal(resolveCeilingCents('50'), 50);
+    assert.equal(resolveCeilingCents(undefined), 50);
+    assert.equal(resolveCeilingCents(''), 50);
+    assert.equal(resolveCeilingCents('0'), 50);
+    assert.equal(resolveCeilingCents('fifty'), 50);
   });
 });

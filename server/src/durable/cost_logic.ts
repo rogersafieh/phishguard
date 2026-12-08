@@ -23,14 +23,17 @@ export interface CostState {
 /// Hard expiry on each reservation: long enough for the 30 s end-to-end budget
 /// plus retry, short enough that a leaked reservation self-heals (research §11.2).
 export const RESERVATION_TTL_MS = 60_000;
-/// Fallback ceiling if DAILY_CEILING_CENTS is unset/unparseable ($5.00).
-export const CEILING_FALLBACK_CENTS = 500;
+/// Fallback ceiling if DAILY_CEILING_CENTS is unset/unparseable: 50 cents, the
+/// owner's approved budget for the first AI tests (2026-12-08). It was $5.00;
+/// a missing or mistyped setting now falls back to the smallest approved
+/// budget rather than to a larger one.
+export const CEILING_FALLBACK_CENTS = 50;
 
 /// Resolves the ceiling from the environment.
 //
-// Local-dev placeholder: DAILY_CEILING_CENTS (e.g. 500) comes from `.dev.vars`
-// until the production value lands via owner task T012 and is injected at
-// `wrangler publish` time. We never bake a production ceiling into source.
+// DAILY_CEILING_CENTS comes from `.dev.vars` (or `--var`) locally, and from the
+// Worker's settings once deployed (owner task T012). We never bake a
+// production ceiling into source.
 export function resolveCeilingCents(raw: string | undefined): number {
   return parsePositiveInt(raw, CEILING_FALLBACK_CENTS);
 }

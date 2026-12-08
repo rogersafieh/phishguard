@@ -10,7 +10,13 @@
 //     message (no personal data; the link uses the reserved .example domain);
 //   - never sees, reads or prints the key: the Worker holds it.
 //
-// Run from the repository root, with the Worker from quickstart step B on 8788:
+// One request to the Worker is one Anthropic request, or two if Haiku refuses
+// and the Worker retries once on Sonnet. Both are billed, both are inside the
+// 6-cent reservation, and both count against the daily ceiling.
+//
+// Run from the repository root, with the Worker started by
+// `cd server; npm run dev:real-test` (port 8788; forces a 50-cent daily ceiling,
+// alerts at 50/80/100 % and no webhook, whatever server/.dev.vars says):
 //   node server/scripts/one_real_request.mjs                       (dry: nothing sent)
 //   node server/scripts/one_real_request.mjs --language en --authorise-one-billable-request
 
@@ -47,10 +53,13 @@ const body = {
 console.log(`Target:   ${url} (this computer only)`);
 console.log(`Language: ${language} (the answer is written in it)`);
 console.log(`Message:  ${body.text}`);
-console.log('Models:   claude-haiku-5-5 first; claude-sonnet-5-5 only if Haiku refuses.');
-console.log('Cost:     typically well under 0.1 cent with Haiku; the Worker reserves at most');
-console.log('          6 cents for the request (both models at their limits) and settles the');
-console.log('          real figure afterwards.');
+console.log('Models:   claude-haiku-5-5 first. Only if Haiku refuses does the Worker make a');
+console.log('          SECOND Anthropic request, to claude-sonnet-5-5; both are billed.');
+console.log('Cost:     typically well under 0.1 cent with Haiku; at most about 2.8 cents for');
+console.log('          this message if Sonnet answers. The Worker reserves 6 cents first');
+console.log('          (both models at their limits) and settles the real figure afterwards.');
+console.log('Budget:   started with `npm run dev:real-test`, the Worker refuses any check that');
+console.log('          could take the day past 50 cents, and logs alerts at 50, 80 and 100 %.');
 
 if (!authorised) {
   console.log('\nNothing was sent. To send this one request, add --authorise-one-billable-request.');

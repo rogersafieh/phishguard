@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "wrangler dev",
+    "dev:real-test": "wrangler dev --ip 127.0.0.1 --port 8788 --local --var DAILY_CEILING_CENTS:50 --var SPEND_ALERT_PERCENTS:50,80,100 --var ALERT_WEBHOOK_URL:",
     "deploy": "wrangler deploy",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",

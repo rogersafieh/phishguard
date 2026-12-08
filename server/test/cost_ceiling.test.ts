@@ -182,7 +182,7 @@ describe('T076: reconcile runs on every exit path', () => {
 
 describe('T078: no sequential order of reservations overshoots the ceiling', () => {
   it('admits reservations until the ceiling and then refuses', () => {
-    let state = initialState(CEILING_FALLBACK_CENTS, NOW);
+    let state = initialState(500, NOW);
     let admitted = 0;
 
     // 50 callers against a $5.00 ceiling, applied in sequence — the order a
@@ -200,6 +200,21 @@ describe('T078: no sequential order of reservations overshoots the ceiling', () 
 
     assert.equal(admitted, 50, '50 × 6c fits inside a 500c ceiling');
     assert.ok(state.spentCents + state.reservedCents <= state.ceilingCents);
+  });
+
+  it('holds the approved 50-cent test budget: 8 checks in flight, then refusal', () => {
+    let state = initialState(CEILING_FALLBACK_CENTS, NOW);
+    const outcomes: boolean[] = [];
+    for (let i = 0; i < 10; i += 1) {
+      const next = reserve(state, NOW, { requestId: `req-${i}`, maxCents: MAX_COST_CENTS });
+      outcomes.push(next.decision.allowed);
+      if (next.decision.allowed) {
+        state = next.state;
+      }
+    }
+    assert.equal(CEILING_FALLBACK_CENTS, 50);
+    assert.deepEqual(outcomes, [true, true, true, true, true, true, true, true, false, false]);
+    assert.ok(state.spentCents + state.reservedCents <= 50);
   });
 
   it('refuses the request that would breach the ceiling, not the one after', () => {
