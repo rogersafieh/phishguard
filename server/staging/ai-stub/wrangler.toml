@@ -1,0 +1,52 @@
+# Feature 010 (T1011): LOCAL-ONLY Worker that runs the production router and
+# Claude provider against a loopback Anthropic stand-in. NEVER DEPLOYED.
+#
+#   node staging/ai-stub/anthropic_stub.mjs 8790
+#   npx wrangler dev -c staging/ai-stub/wrangler.toml --env-file staging/ai-stub/empty.env --local
+#
+# - Its own directory, which holds no .dev.vars (wrangler looks for one next to
+#   the config), and one explicit, empty env file: the real server/.dev.vars is
+#   never read.
+# - A separate script name; no routes, no workers.dev subdomain, no account id.
+# - Loopback only: wrangler binds 127.0.0.1; the entry answers loopback hosts
+#   only and refuses any stand-in address that is not loopback.
+# - ANTHROPIC_API_KEY is a PUBLIC PLACEHOLDER. It is not, and must never be
+#   replaced by, a real key: this Worker can only reach the stand-in.
+# test/ai_stub_config.test.ts enforces these lines.
+
+name = "phishguard-proxy-ai-stub"
+main = "worker.ts"
+compatibility_date = "2026-11-17"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[dev]
+ip = "127.0.0.1"
+port = 8787
+inspector_ip = "127.0.0.1"
+inspector_port = 9240
+local_protocol = "http"
+
+[vars]
+ANTHROPIC_API_KEY = "local-stub-placeholder-not-a-key"
+ANTHROPIC_STUB_BASE_URL = "http://127.0.0.1:8790"
+DAILY_CEILING_CENTS = "500"
+IP_LIMIT_PER_HOUR = "60"
+DISABLED = "false"
+ALERT_WEBHOOK_URL = ""
+
+[[durable_objects.bindings]]
+name = "INSTALL_LIMITER"
+class_name = "InstallRateLimiter"
+
+[[durable_objects.bindings]]
+name = "IP_LIMITER"
+class_name = "IpRateLimiter"
+
+[[durable_objects.bindings]]
+name = "COST_CEILING"
+class_name = "CostCeiling"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["InstallRateLimiter", "IpRateLimiter", "CostCeiling"]
