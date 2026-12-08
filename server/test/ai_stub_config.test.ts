@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { LOOPBACK_HOSTS, loopbackBaseUrl } from '../staging/ai-stub/loopback.ts';
 
 const SERVER = fileURLToPath(new URL('../', import.meta.url));
-const read = (path: string) => readFileSync(SERVER + path, 'utf8');
+// Line endings normalised: a Windows checkout may turn LF into CRLF.
+const read = (path: string) =>
+  readFileSync(SERVER + path, 'utf8').split('\r\n').join('\n');
 
 describe('local AI stand-in', () => {
   it('accepts loopback http(s) addresses only', () => {
