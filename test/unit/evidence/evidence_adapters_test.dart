@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phishguard/core/errors/app_error.dart';
+import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/data/urlcheck/url_check_dtos.dart';
 import 'package:phishguard/domain/analysis/risk_level.dart';
 import 'package:phishguard/domain/analysis/risk_report.dart';
@@ -59,7 +60,14 @@ void main() {
           // message.
           expect(items.any((i) => i.text.contains('SECRET')), isFalse);
           expect(items.last.value, 'evil.example');
-          expect(s.limitations, <String>['limited to the wording']);
+          // The model's own words keep their own direction (Feature 010).
+          expect(s.limitations, <String>[
+            bidiIsolateContent('limited to the wording'),
+          ]);
+          expect(
+            items.first.text,
+            endsWith(bidiIsolateContent('asks for a code')),
+          );
 
           final p = s.provenance!;
           expect(p.checkName, l10n.evidenceCheckAi);

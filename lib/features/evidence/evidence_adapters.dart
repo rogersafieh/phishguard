@@ -11,6 +11,7 @@
 library;
 
 import 'package:phishguard/core/errors/app_error.dart';
+import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/domain/analysis/risk_report.dart';
 import 'package:phishguard/domain/urlcheck/url_check_result.dart';
 import 'package:phishguard/features/evidence/evidence_model.dart';
@@ -239,7 +240,10 @@ CheckSection aiSection(
             // The category word, then the model's own sentence. The
             // evidence snippet is never shown: the default view does not
             // echo the message (FR-007).
-            text: '${aiCategoryText(l10n, reason.category)}: ${reason.text}',
+            // The model's sentence is isolated so it keeps its own direction
+            // inside the interface-language line (Feature 010).
+            text: '${aiCategoryText(l10n, reason.category)}: '
+                '${bidiIsolateContent(reason.text)}',
           ),
         for (final finding in report.urlFindings)
           EvidenceItem(
@@ -261,7 +265,10 @@ CheckSection aiSection(
         groups: <EvidenceGroup>[
           if (items.isNotEmpty) EvidenceGroup(items: items),
         ],
-        limitations: report.limitations,
+        limitations: <String>[
+          for (final limitation in report.limitations)
+            bidiIsolateContent(limitation),
+        ],
         provenance: Provenance(
           checkName: title,
           ranWhere: l10n.evidenceRanAiServer,

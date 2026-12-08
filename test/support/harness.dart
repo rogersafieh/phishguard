@@ -360,12 +360,13 @@ Future<void> pumpScreen(
   List<Override> overrides = const <Override>[],
   TextScaler textScaler = TextScaler.noScaling,
   bool settle = true,
+  Locale locale = const Locale('he'),
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
       child: MaterialApp(
-        locale: const Locale('he'),
+        locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: appTheme,
@@ -373,7 +374,9 @@ Future<void> pumpScreen(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
           child: Directionality(
-            textDirection: TextDirection.rtl,
+            textDirection: locale.languageCode == 'en'
+                ? TextDirection.ltr
+                : TextDirection.rtl,
             child: child ?? const SizedBox.shrink(),
           ),
         ),

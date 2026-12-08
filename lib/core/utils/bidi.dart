@@ -19,6 +19,13 @@ final String _pdi = String.fromCharCode(0x2069);
 /// is preserved when rendered inside a right-to-left run.
 String bidiIsolateHost(String host) => '$_fsi$host$_pdi';
 
+/// Wraps a sentence that is content, not interface (the model's own words),
+/// in a first-strong isolate, so that inside an interface-language line such as
+/// "Urgency: …" it keeps its own direction and punctuation: a Hebrew sentence
+/// in the English interface ends with its full stop on the left, where Hebrew
+/// readers expect it (FR-29 rule C.3, Feature 010).
+String bidiIsolateContent(String text) => '$_fsi$text$_pdi';
+
 /// Returns whether [value] is a plausible bare hostname: one or more
 /// dot-separated labels of letters, digits, and hyphens, with no scheme,
 /// path, whitespace, or `@`.

@@ -26,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/errors/app_error.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
+import 'package:phishguard/core/ui/content_direction.dart';
 import 'package:phishguard/core/utils/bidi.dart';
 import 'package:phishguard/core/utils/redact.dart';
 import 'package:phishguard/domain/analysis/analysis_service.dart';
@@ -170,6 +171,7 @@ class _ReportView extends ConsumerWidget {
               AppBulletList(
                 icon: Icons.arrow_forward,
                 items: report.recommendedActions,
+                itemsAreContent: true,
               ),
               const SizedBox(height: 4),
               Text(
@@ -192,7 +194,9 @@ class _ReportView extends ConsumerWidget {
           if (otherLimitations.isNotEmpty)
             AppSection(
               heading: l10n.reportLimitationsHeading,
-              children: <Widget>[AppBulletList(items: otherLimitations)],
+              children: <Widget>[
+                AppBulletList(items: otherLimitations, itemsAreContent: true),
+              ],
             ),
 
           _AnalyzedAt(analyzedAt: report.analyzedAt),
@@ -269,8 +273,16 @@ class _ReasonRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              // The model's own words: their own direction (FR-29-05).
               Expanded(
-                child: Text(reason.text, style: theme.textTheme.bodyMedium),
+                child: Text(
+                  reason.text,
+                  style: theme.textTheme.bodyMedium,
+                  textDirection: contentDirection(
+                    reason.text,
+                    Directionality.of(context),
+                  ),
+                ),
               ),
             ],
           ),
@@ -287,6 +299,10 @@ class _ReasonRow extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(start: 28, top: 4),
               child: Text(
                 truncateSnippet(snippet, kMaxEvidenceSnippetLength),
+                textDirection: contentDirection(
+                  snippet,
+                  Directionality.of(context),
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontStyle: FontStyle.italic,
                   color: theme.colorScheme.onSurfaceVariant,

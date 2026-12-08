@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:phishguard/core/ui/content_direction.dart';
 
 /// Minimum tap-target edge in logical pixels (Android guideline, NFR-09).
 const double kMinTapTarget = 48;
@@ -73,10 +74,21 @@ class AppSection extends StatelessWidget {
 /// screen reader reads only the text (NFR-08).
 class AppBulletList extends StatelessWidget {
   /// Creates an [AppBulletList] over [items].
-  const AppBulletList({required this.items, this.icon, super.key});
+  const AppBulletList({
+    required this.items,
+    this.icon,
+    this.itemsAreContent = false,
+    super.key,
+  });
 
   /// The text of each row.
   final List<String> items;
+
+  /// Whether [items] are content (the model's own words) rather than
+  /// interface text. Content rows take the direction of their first strong
+  /// character, like message text (FR-29-05): a Hebrew answer stays right to
+  /// left in the English interface. Interface text follows the interface.
+  final bool itemsAreContent;
 
   /// Optional leading icon shown instead of the default bullet.
   final IconData? icon;
@@ -102,7 +114,13 @@ class AppBulletList extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(item, style: theme.textTheme.bodyMedium),
+                  child: Text(
+                    item,
+                    style: theme.textTheme.bodyMedium,
+                    textDirection: itemsAreContent
+                        ? contentDirection(item, Directionality.of(context))
+                        : null,
+                  ),
                 ),
               ],
             ),
