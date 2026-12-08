@@ -173,6 +173,20 @@ void main() {
     }
   });
 
+  // Feature 010, T1003: a format match (UPU S10 is used by postal services
+  // worldwide) shows that a number is well formed, never that the named
+  // organisation issued it or that a parcel exists; and the heading names the
+  // organisation to check with, not an owner.
+  test('a format match never reads as proof of issuer or existence', () {
+    final he = File('lib/l10n/app_he.arb').readAsStringSync();
+    final en = File('lib/l10n/app_en.arb').readAsStringSync();
+    String value(String arb, String key) => RegExp('"$key": "([^"]*)"').firstMatch(arb)![1]!;
+    expect(value(en, 'refFormatMatches'), allOf(contains("doesn't show which organisation issued it"), contains('or that it exists')));
+    expect(value(he, 'refFormatMatches'), allOf(contains('לא מראה איזה ארגון הנפיק אותו'), contains('שהוא קיים')));
+    expect(value(en, 'refItemHeading'), '{kind} · to check with {org}');
+    expect(value(he, 'refItemHeading'), '{kind} · לבדיקה מול {org}');
+  });
+
   test('no SMS permission (owner: never collect background SMS)', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     expect(manifest, isNot(contains('READ_SMS')));
