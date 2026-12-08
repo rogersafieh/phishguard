@@ -32,17 +32,30 @@ void main() {
     expect(Directionality.of(element), TextDirection.rtl);
   });
 
-  testWidgets('shows zero saved reports and says why', (tester) async {
-    // The history slice is out of scope, so the count is structurally zero
-    // and the screen explains that rather than implying a missing feature.
+  testWidgets('says results are not saved, with no saved-report count',
+      (tester) async {
+    // Feature 010: there is no history feature, so the screen says once that
+    // results are not saved instead of showing a count that is always zero.
     await pumpScreen(
       tester,
       const HomeScreen(),
       overrides: offlineSafeOverrides(),
     );
 
-    expect(find.text(he.homeSavedReports(0)), findsOneWidget);
-    expect(find.text(he.homeSavedReportsHint), findsOneWidget);
+    expect(find.text(he.homeResultsNotSavedNotice), findsOneWidget);
+    expect(find.textContaining('דוחות שמורים'), findsNothing);
+  });
+
+  testWidgets('the title is the app name, not a repeat of the action',
+      (tester) async {
+    await pumpScreen(
+      tester,
+      const HomeScreen(),
+      overrides: offlineSafeOverrides(),
+    );
+
+    expect(he.homeTitle, 'PhishGuard AI');
+    expect(find.text(he.homeStartAction), findsOneWidget);
   });
 
   testWidgets('never implies the check guarantees safety', (tester) async {

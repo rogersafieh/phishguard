@@ -4,19 +4,14 @@
   "appTitle": "PhishGuard AI",
   "@appTitle": { "description": "Application name, shown in the task switcher." },
 
-  "homeTitle": "בדיקת הודעות חשודות",
+  "homeTitle": "PhishGuard AI",
   "@homeTitle": { "description": "S01 home screen title." },
   "homeIntro": "הדביקו הודעה שקיבלתם, ונחפש בה סימנים של הונאה או התחזות.",
   "@homeIntro": { "description": "S01 one-line explanation of what the app does." },
   "homeStartAction": "בדיקת הודעה חשודה",
   "@homeStartAction": { "description": "S01 single primary call to action (FR-001)." },
-  "homeSavedReports": "דוחות שמורים: {count}",
-  "@homeSavedReports": {
-    "description": "S01 saved-report count. Always zero in this slice: the history feature is out of scope.",
-    "placeholders": { "count": { "type": "int" } }
-  },
-  "homeSavedReportsHint": "שמירת דוחות אינה זמינה בגרסה זו. דוח נשמר בזיכרון הזמני בלבד עד שתצאו ממנו.",
-  "@homeSavedReportsHint": { "description": "S01 explains why the count is zero." },
+  "homeResultsNotSavedNotice": "תוצאות הבדיקה לא נשמרות: תוצאה נשארת על המסך רק עד שיוצאים ממנה.",
+  "@homeResultsNotSavedNotice": { "description": "S01, Feature 010: replaces the always-zero saved-report count. There is no history feature; a result lives in memory only while it is on screen (Constitution VI)." },
   "homeNoGuaranteeNotice": "הבדיקה היא הערכה בלבד ואינה ערובה לביטחון.",
   "@homeNoGuaranteeNotice": { "description": "S01 up-front expectation setting (Constitution IV)." },
 

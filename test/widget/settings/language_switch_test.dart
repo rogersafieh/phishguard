@@ -60,12 +60,10 @@ Future<void> startApp(
 TextDirection directionAt(WidgetTester tester, Finder finder) =>
     Directionality.of(tester.element(finder));
 
-/// The home screen's title. In English it repeats the primary action's words,
-/// so it is found inside the app bar.
-Finder title(String text) => find.descendant(
-      of: find.byType(AppBar),
-      matching: find.text(text),
-    );
+/// A home-screen line that exists in one language only. Since Feature 010
+/// the title is the app's name in both languages, so the intro line tells the
+/// languages apart.
+Finder title(String text) => find.text(text);
 
 Future<void> pickLanguage(WidgetTester tester, String code) async {
   await tester.tap(find.byKey(const Key('language-button')));
@@ -77,8 +75,8 @@ Future<void> pickLanguage(WidgetTester tester, String code) async {
 void main() {
   testWidgets('Hebrew, right to left, is the default', (tester) async {
     await startApp(tester, await freshPreferences());
-    expect(title(he.homeTitle), findsOneWidget);
-    expect(directionAt(tester, title(he.homeTitle)), TextDirection.rtl);
+    expect(title(he.homeIntro), findsOneWidget);
+    expect(directionAt(tester, title(he.homeIntro)), TextDirection.rtl);
   });
 
   testWidgets('switching to English lays the app out left to right',
@@ -88,9 +86,9 @@ void main() {
 
     await pickLanguage(tester, 'en');
 
-    expect(title(en.homeTitle), findsOneWidget);
-    expect(title(he.homeTitle), findsNothing);
-    expect(directionAt(tester, title(en.homeTitle)), TextDirection.ltr);
+    expect(title(en.homeIntro), findsOneWidget);
+    expect(title(he.homeIntro), findsNothing);
+    expect(directionAt(tester, title(en.homeIntro)), TextDirection.ltr);
     // The sheet closed after the choice.
     expect(find.byKey(const Key('language-option-en')), findsNothing);
     // Only the code is stored.
@@ -106,22 +104,22 @@ void main() {
 
     // Restart: a new scope reads the stored choice before the first frame.
     await startApp(tester, preferences);
-    expect(title(en.homeTitle), findsOneWidget);
-    expect(directionAt(tester, title(en.homeTitle)), TextDirection.ltr);
+    expect(title(en.homeIntro), findsOneWidget);
+    expect(directionAt(tester, title(en.homeIntro)), TextDirection.ltr);
 
     await pickLanguage(tester, 'he');
-    expect(title(he.homeTitle), findsOneWidget);
-    expect(directionAt(tester, title(he.homeTitle)), TextDirection.rtl);
+    expect(title(he.homeIntro), findsOneWidget);
+    expect(directionAt(tester, title(he.homeIntro)), TextDirection.rtl);
 
     await startApp(tester, preferences);
-    expect(title(he.homeTitle), findsOneWidget);
+    expect(title(he.homeIntro), findsOneWidget);
     expect(preferences.getString(uiLanguageKey), 'he');
   });
 
   testWidgets('a stored value this version does not offer starts in Hebrew',
       (tester) async {
     await startApp(tester, await freshPreferences({uiLanguageKey: 'fr'}));
-    expect(title(he.homeTitle), findsOneWidget);
+    expect(title(he.homeIntro), findsOneWidget);
   });
 
   group('accessibility', () {

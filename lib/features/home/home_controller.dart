@@ -1,10 +1,8 @@
-/// S01 Home state (T050).
+/// S01 Home actions (T050).
 ///
-/// The saved-report count is structurally zero in this slice: there is no
-/// history store, and a report is held only in memory while the report screen
-/// is on top (Constitution VI). It is modelled as a count rather than
-/// hard-coded in the view so the history slice can replace the notifier
-/// without touching the screen.
+/// Feature 010 removed the saved-report count this file also held: there is no
+/// history store, and a result lives in memory only while it is on screen
+/// (Constitution VI), so the count was always zero.
 library;
 
 import 'dart:async';
@@ -13,16 +11,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/features/input/input_controller.dart';
-
-/// Exposes the home screen's saved-report count.
-class HomeController extends Notifier<int> {
-  @override
-  int build() => 0;
-}
-
-/// Provides the (always zero in this slice) saved-report count.
-final homeControllerProvider =
-    NotifierProvider<HomeController, int>(HomeController.new);
 
 /// Starts a new check: clears any text left over from a previous session and
 /// opens the input screen.

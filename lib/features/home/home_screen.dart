@@ -1,9 +1,9 @@
 /// S01 Home (T049): the single entry point into the paste → report flow.
 ///
-/// One primary call to action (FR-001). The saved-report count is always zero
-/// in this slice and says so, rather than hinting at a history feature that
-/// does not exist. Works entirely offline (FR-015) — nothing here touches the
-/// network.
+/// One primary call to action (FR-001). Results are not saved, and the screen
+/// says so in one line (Feature 010: the always-zero "saved reports" count it
+/// replaced advertised a history feature that does not exist). Works entirely
+/// offline (FR-015) — nothing here touches the network.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -26,7 +26,6 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final savedReports = ref.watch(homeControllerProvider);
     // FR-28: development builds only, and only when enabled (Feature 008).
     final communityDev =
         !kReleaseMode && ref.watch(communityReportsEnabledProvider);
@@ -80,12 +79,12 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              AppSection(
-                heading: l10n.homeSavedReports(savedReports),
-                trailingNotice: l10n.homeSavedReportsHint,
-                children: const <Widget>[SizedBox.shrink()],
-              ),
               AppNotice(message: l10n.homeNoGuaranteeNotice),
+              const SizedBox(height: 12),
+              AppNotice(
+                key: const Key('home-results-not-saved'),
+                message: l10n.homeResultsNotSavedNotice,
+              ),
               if (communityDev) ...<Widget>[
                 const SizedBox(height: 16),
                 AppSection(

@@ -3,11 +3,10 @@
 
   "appTitle": "PhishGuard AI",
 
-  "homeTitle": "Check a suspicious message",
+  "homeTitle": "PhishGuard AI",
   "homeIntro": "Paste a message you received and we will look for signs of fraud or impersonation.",
   "homeStartAction": "Check a suspicious message",
-  "homeSavedReports": "Saved reports: {count}",
-  "homeSavedReportsHint": "Saving reports is not available in this version. A report is held in temporary memory only until you leave it.",
+  "homeResultsNotSavedNotice": "Check results aren't saved: a result stays on screen only until you leave it.",
   "homeNoGuaranteeNotice": "This check is an assessment only and is not a guarantee of safety.",
 
   "inputTitle": "The suspicious message",

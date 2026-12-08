@@ -54,8 +54,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder title(String text) =>
-      find.descendant(of: find.byType(AppBar), matching: find.text(text));
+  // Since Feature 010 the home title is the app's name in both languages, so
+  // the intro line, which exists in one language only, tells them apart.
+  Finder title(String text) => find.text(text);
 
   TextDirection direction(WidgetTester tester, Finder finder) =>
       Directionality.of(tester.element(finder));
@@ -81,20 +82,20 @@ void main() {
     });
 
     await start(tester);
-    expect(title(he.homeTitle), findsOneWidget);
-    expect(direction(tester, title(he.homeTitle)), TextDirection.rtl);
+    expect(title(he.homeIntro), findsOneWidget);
+    expect(direction(tester, title(he.homeIntro)), TextDirection.rtl);
     await shot('home-he');
 
     await pick(tester, 'en');
-    expect(title(en.homeTitle), findsOneWidget);
-    expect(direction(tester, title(en.homeTitle)), TextDirection.ltr);
+    expect(title(en.homeIntro), findsOneWidget);
+    expect(direction(tester, title(en.homeIntro)), TextDirection.ltr);
     expect(preferences.getString(uiLanguageKey), 'en');
     await shot('home-en');
 
     // Restart.
     await start(tester);
-    expect(title(en.homeTitle), findsOneWidget);
-    expect(direction(tester, title(en.homeTitle)), TextDirection.ltr);
+    expect(title(en.homeIntro), findsOneWidget);
+    expect(direction(tester, title(en.homeIntro)), TextDirection.ltr);
 
     // A Hebrew message stays right to left in the English interface.
     await tester.tap(find.byType(FilledButton).first);
@@ -113,12 +114,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await pick(tester, 'he');
-    expect(title(he.homeTitle), findsOneWidget);
-    expect(direction(tester, title(he.homeTitle)), TextDirection.rtl);
+    expect(title(he.homeIntro), findsOneWidget);
+    expect(direction(tester, title(he.homeIntro)), TextDirection.rtl);
 
     // Restart again.
     await start(tester);
-    expect(title(he.homeTitle), findsOneWidget);
+    expect(title(he.homeIntro), findsOneWidget);
     expect(preferences.getString(uiLanguageKey), 'he');
   });
 }
