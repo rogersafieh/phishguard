@@ -506,7 +506,14 @@ void main() {
         const LinkResultScreen(),
         overrides: resultOverrides(const UrlCheckFailed(networkFailure)),
       );
-      expect(find.text(he.failureTitle), findsWidgets);
+      expect(find.text(he.failureTitle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(he.linkResultTitle),
+        ),
+        findsOneWidget,
+      );
       expect(find.text(he.failureNetwork), findsOneWidget);
       expect(find.text(he.linkResultDomainHeading), findsNothing);
       expect(find.text(he.linkResultAttentionHeading), findsNothing);

@@ -52,7 +52,16 @@ void main() {
       testWidgets('renders the "analysis not completed" state', (tester) async {
         await pumpFailure(tester, error);
 
-        expect(find.text(he.failureTitle), findsWidgets);
+        // Said once, as the body's heading; the app bar keeps the screen's
+        // name (Feature 010).
+        expect(find.text(he.failureTitle), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text(he.reportTitle),
+          ),
+          findsOneWidget,
+        );
         expect(find.text(expectedWording), findsOneWidget);
       });
 

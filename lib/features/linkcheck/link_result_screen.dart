@@ -52,11 +52,9 @@ class LinkResultScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          attempt.state is UrlCheckFailed
-              ? l10n.failureTitle
-              : l10n.linkResultTitle,
-        ),
+        // The screen's name in every state (Feature 010): "not completed" is
+        // the body's heading, said once.
+        title: Text(l10n.linkResultTitle),
       ),
       body: SafeArea(
         child: switch (attempt.state) {

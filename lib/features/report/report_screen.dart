@@ -50,11 +50,9 @@ class ReportScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          view is ReportFailure || view is ReportCancelled
-              ? l10n.failureTitle
-              : l10n.reportTitle,
-        ),
+        // The screen's name in every state (Feature 010): the state itself,
+        // such as "not completed", is the body's heading, said once.
+        title: Text(l10n.reportTitle),
       ),
       body: SafeArea(
         child: switch (view) {
