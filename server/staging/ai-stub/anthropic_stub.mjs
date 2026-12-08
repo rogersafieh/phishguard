@@ -58,7 +58,7 @@ const WORDING = {
 /// The answer language the Worker's system prompt asks for, as a real model
 /// would follow it: the app's language, not the message's.
 function languageOf(body) {
-  return /strings in English/.test(String(body.system ?? '')) ? 'en' : 'he';
+  return /strings in English\b/.test(String(body.system ?? '')) ? 'en' : 'he';
 }
 
 function error(status, type, message) {
@@ -183,5 +183,7 @@ const server = createServer((request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`anthropic stand-in listening on http://${HOST}:${PORT} (synthetic answers only)`);
+  // The bound port, so a test can start it on port 0.
+  const { port } = server.address();
+  console.log(`anthropic stand-in listening on http://${HOST}:${port} (synthetic answers only)`);
 });
