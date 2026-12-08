@@ -35,3 +35,25 @@ export function requireProviderConfigured(env: Env): void {
     );
   }
 }
+
+/// Feature 010 (T1018): the emergency kill switch for the AI check.
+///
+/// `DISABLED = "true"` (exactly; case and surrounding space ignored) refuses
+/// every analyse with NOT_CONFIGURED before any quota or budget is touched and
+/// before any provider is built, so switching it on stops all AI spend at once
+/// without a redeploy (`wrangler secret put DISABLED` or a dashboard variable).
+/// The client already says the check was not performed and that the message
+/// was not passed to the model, which is exactly true. The AI-free link check
+/// (FR-24) is deliberately unaffected: it is the fallback while AI is off.
+///
+/// Any other value, including unset, leaves the service on: a typo must not be
+/// able to switch it off silently, and an unset variable is the normal state.
+export function requireServiceEnabled(env: Env): void {
+  const value: string | undefined = env.DISABLED;
+  if (value !== undefined && value.trim().toLowerCase() === 'true') {
+    throw new ApiError(
+      'NOT_CONFIGURED',
+      'The analysis service is switched off.',
+    );
+  }
+}

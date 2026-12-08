@@ -18,7 +18,10 @@ import type { RequestContext } from './context.ts';
 import { ApiError, errorResponse } from './errors.ts';
 import { logRequest, type LogSink } from './middleware/logging.ts';
 import { requireInstallToken } from './middleware/auth.ts';
-import { requireProviderConfigured } from './middleware/config.ts';
+import {
+  requireProviderConfigured,
+  requireServiceEnabled,
+} from './middleware/config.ts';
 import { enforceLimits, enforceUrlCheckLimits } from './middleware/limits.ts';
 import { parseAnalyzeRequest } from './schemas/analyze_request.ts';
 import { parseCheckUrlRequest } from './schemas/check_url_request.ts';
@@ -84,7 +87,10 @@ export function createWorker(deps: WorkerDeps): WorkerApp {
     //    after validation so the error envelope and log line still carry the
     //    real requestId, and before the limiters so a misconfigured service
     //    does not burn a user's rate-limit allowance or leak a cost booking.
+    // 3b. the kill switch (Feature 010): same placement and reasoning: an
+    //     operator who switched the AI check off spends nothing more on it.
     (_request: AppRequest, env: Env) => {
+      requireServiceEnabled(env);
       requireProviderConfigured(env);
     },
     // 4. limits (T041): install → IP → cost reservation.

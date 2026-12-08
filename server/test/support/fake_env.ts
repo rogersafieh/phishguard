@@ -34,6 +34,8 @@ export function fakeEnv(
     cost?: LimitDecision;
     /// Overrides the placeholder key; pass `''` for a misconfigured service.
     apiKey?: string;
+    /// The kill switch's value (Feature 010); `'false'` by default.
+    disabled?: string;
   } = {},
 ): FakeEnvHandle {
   const reconciled: ReconcileCall[] = [];
@@ -67,7 +69,7 @@ export function fakeEnv(
     ANTHROPIC_API_KEY: overrides.apiKey ?? 'test-placeholder-not-a-real-key',
     DAILY_CEILING_CENTS: '500',
     IP_LIMIT_PER_HOUR: '60',
-    DISABLED: 'false',
+    DISABLED: overrides.disabled ?? 'false',
     ALERT_WEBHOOK_URL: '',
   } as unknown as Env;
 
@@ -169,7 +171,7 @@ export function bucketEnv(
     ANTHROPIC_API_KEY: options.apiKey ?? '',
     DAILY_CEILING_CENTS: '500',
     IP_LIMIT_PER_HOUR: '60',
-    DISABLED: 'false',
+    DISABLED: overrides.disabled ?? 'false',
     ALERT_WEBHOOK_URL: '',
   } as unknown as Env;
 

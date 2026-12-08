@@ -15,7 +15,9 @@ DAILY_CEILING_CENTS=500
 # Local-dev placeholder; production value decided by owner task T013.
 IP_LIMIT_PER_HOUR=60
 
-# Emergency kill switch. "true" makes every analyze request return 503.
+# Emergency kill switch. "true" makes every analyze request return 503
+# NOT_CONFIGURED before any quota, budget or provider call (Feature 010). The
+# AI-free link check stays available. Any other value leaves the service on.
 DISABLED=false
 
 # Destination for the hourly cost alert (owner task T014). Leave blank to disable.
