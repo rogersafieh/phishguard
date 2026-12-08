@@ -147,6 +147,31 @@ function defaultSender(apiKey: string): SendMessage {
   return (params, options) => client.messages.create(params, options);
 }
 
+/// Feature 010 (T1010): the per-model request settings.
+///
+/// Claude Sonnet 5.5 rejects a forced `tool_choice` (`any` or a named tool)
+/// with HTTP 400, so the fallback attempt could never succeed while it was
+/// forced. It asks with `auto` instead; the system prompt already says to
+/// answer only by calling the tool, and an answer without a `tool_use` block
+/// yields no report, which the route rejects as SCHEMA_INVALID, never a
+/// guess. Its effort is `low`: thinking counts towards MAX_OUTPUT_TOKENS, and
+/// at its default (`high`) it could spend the whole cap before the tool call.
+///
+/// Claude Haiku 5.5 accepts the forced call (it then skips thinking), so the
+/// primary attempt keeps the guarantee that it answers through the tool.
+export function requestSettingsFor(model: string): Pick<
+  Anthropic.MessageCreateParamsNonStreaming,
+  'tool_choice' | 'output_config'
+> {
+  if (model === FALLBACK_MODEL) {
+    return {
+      tool_choice: { type: 'auto', disable_parallel_tool_use: true },
+      output_config: { effort: 'low' },
+    };
+  }
+  return { tool_choice: { type: 'tool', name: REPORT_TOOL.name } };
+}
+
 async function callModel(
   send: SendMessage,
   model: string,
@@ -167,7 +192,7 @@ async function callModel(
       thinking: { type: 'adaptive' },
       system: SYSTEM_PROMPT,
       tools: [REPORT_TOOL],
-      tool_choice: { type: 'tool', name: REPORT_TOOL.name },
+      ...requestSettingsFor(model),
       messages: [
         {
           role: 'user',
