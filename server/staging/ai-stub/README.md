@@ -7,9 +7,11 @@ the install and IP limiters, the cost reservation, the Claude provider with its
 per-model settings and refusal retry, response validation and stamping. The only
 thing replaced is `api.anthropic.com`, by `anthropic_stub.mjs` on 127.0.0.1.
 
-The stand-in's answers are fixed and synthetic. Every reason starts with
-"תשובת דמה מקומית" and the limitations say it is a stand-in, so a screenshot can
-never pass for a model's assessment.
+The stand-in's answers are fixed and synthetic. Like a model, they follow the
+language the Worker's system prompt asks for, which is the app's language. Every
+reason starts with "תשובת דמה מקומית" (Hebrew) or "Local stand-in answer" (English),
+and the limitations say it is a stand-in, so a screenshot can never pass for a
+model's assessment. `test/ai_stub_language.test.ts` checks both languages.
 
 ## Run
 

@@ -54,7 +54,8 @@ zod validation (text ≤ 5,000 UTF-16 units, locale, semver client version) →
 **kill switch** → key present → install limiter (10 per 10 min) → IP limiter
 (`IP_LIMIT_PER_HOUR`, fallback 60) → cost reservation (worst case 6 ¢ per request,
 derived from the caps) → Claude → zod validation of the tool output → stamping
-(`modelVersion`, `policyVersion` 1.0.0) → reconcile actual cost in `waitUntil`.
+(`modelVersion`, `policyVersion` 1.1.0) → reconcile actual cost in `waitUntil`,
+which may raise a spending alert (R11).
 
 **Models and request settings** (`providers/claude.ts`, `providers/budget.ts`):
 
@@ -85,10 +86,11 @@ the kill switch stops all AI spend without a redeploy.
 |---|---|
 | Fallback could never succeed (forced tool choice on Sonnet 5.5) | Fixed, tested (`request_settings.test.ts`), device-tested through the stand-in |
 | `DISABLED` documented but never read | Fixed (`kill_switch.test.ts`) |
-| `ALERT_WEBHOOK_URL` declared, never read; hourly cron commented out in `wrangler.toml` | **Open.** No spend alert exists; the ceiling is a hard stop. Owner decision: accept the hard stop for a small beta, or have the alert built |
+| `ALERT_WEBHOOK_URL` declared, never read; hourly cron commented out in `wrangler.toml` | **Fixed** (R11): spend alerts, off by default, raised by the cost-ceiling object itself; no cron needed |
+| The report tool was sent with an empty schema; the prompt names only two of the five fields, and the route validates strictly | **Fixed** (`58792f5`): the tool carries the JSON Schema derived from `ModelAssessmentSchema`; token allowance 3,200, reservation still 6 ¢ |
 | The request shape was never accepted by the real API | **Open, owner.** One real request (quickstart step R) confirms the model ids, `anthropic-version` 2026-10-21, tool choice per model and thinking within `max_tokens` |
 | Effort on the primary is the API default | Open, tuning. Measure latency and cost on real traffic before changing |
-| The model always answers in Hebrew (`localeHint` unused) | **Open, owner** (R4): keep Hebrew-first, or answer in the interface language (prompt change, policy 1.1.0) |
+| The model always answers in Hebrew (`localeHint` unused) | **Fixed** (R10, owner's request): the answer follows the app language, policy 1.1.0 |
 
 **What the owner must configure** (the full list is in `docs/FEATURE_010_BETA_CHECKLIST.md`):
 
@@ -97,6 +99,8 @@ the kill switch stops all AI spend without a redeploy.
 2. `DAILY_CEILING_CENTS` (e.g. `300` = $3.00 a day), `IP_LIMIT_PER_HOUR` (60),
    and leave `DISABLED` unset (`true` switches AI off).
 3. A spend limit in the Anthropic Console as a second, independent ceiling.
+   Optionally `SPEND_ALERT_PERCENTS` (for example `50,80`) and, with
+   `npx wrangler secret put`, an `ALERT_WEBHOOK_URL` (R11).
 4. Deploy (`npx wrangler deploy`) and note the `https://…workers.dev` URL.
 5. Build the beta with `--dart-define=API_BASE_URL=<that https URL>`.
 
@@ -173,8 +177,25 @@ Checked on device in both languages (screenshots in §R7):
 | Profile APK, driven by hand-equivalent taps (no test harness) | share → consent → report → summary → link run, and a failure screen |
 | Release APK (plain-HTTP URL, both dev flags) | content scan 0 violations; request refused before sending |
 
+**Rerun after the final pre-beta changes (Phase 8):**
+
+| Suite | Result |
+|---|---|
+| `flutter analyze` | No issues |
+| `flutter test` | 1,157 passed |
+| Server `npm test` (node) | 1,020 passed, 0 failed, 3 todo |
+| Server `npm run test:workers` (workerd) | 122 passed |
+| Server `npm run typecheck` · `npm audit` | clean · 0 vulnerabilities |
+| `ai_check_live_worker_test` (stand-in Worker, emulator) | 9/9, both cross-language cases included; 9/9 again after the tool-schema fix |
+| `link_check_live_worker_test` + `evidence_summary_live_worker_test` (production entry, no key) | 5/5; the AI route answers 503 NOT_CONFIGURED |
+| Other device journeys (same 8 files) | 45/45 |
+| Profile APK via `phone_test.ps1`, driven by hand | installed and opened; English app with a Hebrew message gives an English answer, and the reverse |
+| Release APK (both dev flags) | 0 stand-in or secret strings (English label included), 0 FR-28/FR-30 strings |
+| Spend alerts in local workerd (stand-in Worker, loopback webhook) | 5 %, 10 % and ceiling alerts each once; 4th check refused |
+
 Screenshots: `%LOCALAPPDATA%\phishguard-screenshots\010-beta-readiness\`
-(`live-ai\`, `device-test-apk\`, `release-cleartext-probe\`), with `SHA256SUMS.txt`.
+(`live-ai\`, `device-test-apk\`, `release-cleartext-probe\`, `answer-language\`),
+with `SHA256SUMS.txt`.
 
 ## R8. Minimum useful beta
 
@@ -188,5 +209,129 @@ permission.
 tester list and channel, a privacy notice, one real request, and one phone pass.
 
 **Not in the beta, but MVP Musts:** S04 History with S06 settings, OCR and the
-shared summary. They are the next engineering work and need no outside permission,
-except an OCR provider decision.
+shared summary. They are the next engineering work and need no outside permission.
+FR-16 is clarified in R12; the OCR plan, on the device with no provider, is in R13.
+
+## R9. Development tooling upgrade (T1028)
+
+`npm audit` reported 7 high advisories, all in local development tooling
+(`wrangler`, `miniflare`, `@cloudflare/vitest-pool-workers` and what they pull in),
+none in the Worker's runtime dependencies. Its suggested fix was a forced **downgrade**
+of `@cloudflare/vitest-pool-workers` from 0.23.0 to 0.12.21. That was rejected.
+
+What was done instead (`d935301`):
+
+- `wrangler` 4.165.0 → 4.171.1, the latest 4.x. Its own `miniflare` already ships the
+  patched `ws`, `sharp` and `undici`.
+- `@cloudflare/vitest-pool-workers` 0.23.0 is the newest release, and pins its own
+  older `wrangler` and `miniflare`. Every flagged path ended in four leaf packages, so
+  `package.json` overrides exactly those: `sharp ^0.35.5`, `undici ^7.30.1`,
+  `ws ^8.23.0` (each the advisory's first fixed release or later, within the same
+  major) and `zod` pinned to the root's `^4.6.7`.
+
+Verified: `npm audit` 0 vulnerabilities; `npm ls` no invalid or unmet dependency;
+node tests, workerd tests and the type check pass; `wrangler deploy --dry-run`
+bundles without uploading.
+
+## R10. The answer follows the app's language (T1041)
+
+The owner asked for the AI to answer in the language the user chose for the app,
+whatever the language of the suspicious message. Before, the app always sent the
+default `localeHint` (`he`) and the prompt said "Write all user-facing strings in
+Hebrew".
+
+- **App** (`analysis_service.dart`): the request carries the selected app language
+  code (`he` or `en`) as `localeHint`. Only the two-letter code is sent.
+- **Worker** (`content/response_language.ts`, `providers/claude.ts`): `localeHint`
+  decides the answer language. English for `en`; Hebrew for anything else, the default.
+  The system prompt states the language "whatever language the message itself is
+  written in", for both attempts (primary and fallback). The Worker's own sentences
+  follow it too: the "could not be evaluated" answer after refusals, and the
+  language-scope limitation. The English limitation is byte-identical to the app's
+  string, tested against both ARB files. Policy version **1.1.0**, which also covers
+  the report tool's real schema (R3). The cost bound covers the longer of the two
+  prompts (983 bytes).
+- **Stand-in:** answers in the language the prompt asks for, labelled "Local stand-in
+  answer" in English. A literal backspace byte in its language check first made it
+  answer only in Hebrew. It was caught on the emulator and fixed, with a test that
+  starts the stand-in (`6ea1c5f`).
+- **Not yet confirmed with the real model:** that Haiku 5.5 follows the instruction
+  for every message. The first real request (quickstart R) checks it.
+
+## R11. Spending alerts (T1042)
+
+The ceiling was a hard stop with no warning. Spend alerts are now built, **off by
+default** (`c5a2f7b`):
+
+| Setting | Meaning |
+|---|---|
+| `SPEND_ALERT_PERCENTS` | Unset or empty: no alert. Otherwise whole percentages of `DAILY_CEILING_CENTS`, at most 5, for example `50,80` |
+| `ALERT_WEBHOOK_URL` | Optional secret. `https://` only (`http://` only to loopback, for tests); never logged |
+
+- `spend_threshold`: settled spend passed a threshold. Once per threshold per UTC day.
+  If one request passes several thresholds, one alert is sent, for the highest.
+- `ceiling_reached`: the ceiling refused a check. Once a day, only when alerts are on.
+- The content is only `kind`, `day`, `percent`, `spentCents` and `ceilingCents`.
+  There is no message, request id, install token or IP address. The webhook body is
+  that alert plus one English sentence (Slack-compatible). It goes out after the
+  state is stored, off the request's path, with a 3-second limit, and never throws: an
+  alert can be lost, but it is never sent twice by the same object and never delays a
+  check.
+- **Unchanged:** the ceiling and the kill switch. Alerts read the state after a
+  decision and never feed back into one. A randomised 300-request run gives the same
+  decisions and spend with alerts on and off.
+- Verified in local workerd through the stand-in Worker, with a 7-cent ceiling,
+  thresholds 5 and 10, and a loopback receiver. The 5 %, 10 % and `ceiling_reached`
+  alerts each arrived once. The 4th check was refused (429). No Worker log line held
+  the webhook address.
+
+## R12. The shared summary (FR-16) and the evidence summary (FR-27)
+
+**FR-16** (PRD §8, US-05 "sharing a reduced warning"). Create a preview of a summary
+to share, containing no source content, identifying details or clickable addresses.
+Open the system share sheet only when the user approves it. US-05 acceptance:
+
+1. From a report, "Share" shows a preview of **the risk level and the advice only**,
+   with the statement that it is an assessment.
+2. Cancel: no share sheet opens. Confirm: the system share sheet opens, with no
+   recipient chosen automatically.
+3. If the input held a phone number and a link, the summary contains neither.
+   Cancelling the share leaves the report unchanged.
+
+Its purpose is to let the user warn someone else **without passing on their own
+message**.
+
+**FR-27** (Feature 007, Amendment 005) is a different thing:
+
+| | FR-27 evidence summary (built) | FR-16 shared summary (not built) |
+|---|---|---|
+| Direction | A screen inside the app | Leaves the app through the system share sheet |
+| Reader | The user | Someone the user chooses |
+| Content | Every check, with its status, evidence, provenance and limitations; link findings show real hostnames | Risk level and advice only, plus the disclaimer; no source text, identifying details or clickable addresses (a hostname counts, since messaging apps turn it into a link) |
+| Network | Offers checks that were not run, each with its own consent to the server | Sends nothing to the server; the user picks the recipient |
+| Storage | None | None |
+
+**How to build FR-16 without duplication** (a later feature, not done here):
+
+- One "share a warning" action on the report (S03), with a preview screen. If the
+  owner wants it, the same action can also be offered from the FR-27 screen. Either
+  way there is **one** summary builder, not one per screen.
+- Build the text from data the app already holds: the risk-level label, the advice,
+  the "assessment only" disclaimer and the app name, in the app's language. Do not use
+  the model's free text. Its reasons and actions can quote the message (names,
+  numbers, sites), and FR-16 forbids that. Instead, map the report's reason
+  **categories** to fixed advice sentences from the ARB files. Never include
+  hostnames, links, phone numbers or reference numbers.
+- Opening the system share sheet needs a plugin (`share_plus`, BSD-3-Clause) or a
+  small platform channel. No new permission.
+- Tests: no source text or digit runs in the preview; no URL-like or hostname-like
+  token; cancel opens nothing; the report is unchanged afterwards.
+
+No amendment is needed: FR-16 is already a PRD "Must". It needs its own specification.
+
+## R13. Next capability: on-device OCR
+
+The plan is in `docs/PLAN_ON_DEVICE_OCR.md`: Tesseract 5 with Hebrew and English data
+(Apache-2.0), on the device. ML Kit is out because it has no Hebrew; cloud OCR is out
+because it sends the screenshot away. The plan also covers the privacy design, the
+phases and the owner decisions.

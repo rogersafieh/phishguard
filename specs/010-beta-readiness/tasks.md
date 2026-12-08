@@ -46,8 +46,8 @@ Commits are local on `010-beta-readiness`; nothing is pushed or merged.
       failure states checked on device (research R4; screenshots).
 - [x] T1033 The model's own words keep their own direction on the report and in
       the summary (a Hebrew answer in the English interface). `498da28`
-- [ ] T1034 **[Owner]** AI answer language: keep Hebrew-first, or have the model
-      answer in the interface language (prompt change, policy 1.1.0).
+- [x] T1034 AI answer language: decided by the owner (2026-12-08): the app's
+      language. Built as T1041.
 
 ## Phase 5: Phone testing
 
@@ -70,10 +70,9 @@ Commits are local on `010-beta-readiness`; nothing is pushed or merged.
 - [x] T1035 Device journeys rerun; a pre-existing flake in the redaction journey
       (keyboard open during the confirm tap, reproduced on `b782fae`) fixed.
       `31debc0`
-- [ ] T1028 Upgrade the server's dev tooling (`@cloudflare/vitest-pool-workers`
-      0.12.21 and with it wrangler and miniflare) to clear 7 high advisories in
-      local tooling. Breaking upgrade; none affects the deployed Worker. Its own
-      change, before the first deployment.
+- [x] T1028 Server dev tooling: 7 high advisories cleared without the forced
+      downgrade `npm audit` proposed. wrangler 4.171.1 plus overrides for the four
+      vulnerable leaves; audit 0, all server suites pass (research R9). `d935301`
 - [ ] T1029 **[Owner]** Release identity: `applicationId`, upload key and signing
       config, version policy.
 
@@ -83,11 +82,45 @@ Commits are local on `010-beta-readiness`; nothing is pushed or merged.
       the owner's remaining actions.
 - [ ] T1031 **[Owner]** First real AI request (quickstart R), after authorising a
       key and a ceiling.
-- [ ] T1032 **[Owner]** Decide on spend alerting: accept the hard ceiling for a
-      small beta, or have the alert (cron and `ALERT_WEBHOOK_URL`) built.
+- [x] T1032 Spend alerting: built (T1042), off by default; the owner chooses
+      thresholds and webhook for the beta Worker (checklist §4).
+
+## Phase 8: Final pre-beta engineering (owner's request, 2026-12-08)
+
+- [x] T1041 The AI answers in the app's language, not the message's: `localeHint`
+      from the app, per-language prompt for both attempts, the Worker's own
+      sentences in both languages (ARB parity), policy 1.1.0. Server, app and device
+      tests (research R10). `463cc45`
+- [x] T1042 Privacy-preserving spend alerts, off by default: thresholds per UTC day,
+      a ceiling alert, log line and optional https webhook, nothing about users; the
+      ceiling and the kill switch unchanged. 17 tests, plus a workerd run through the
+      stand-in Worker (research R11). `c5a2f7b`
+- [x] T1043 Stand-in fix: a literal backspace byte kept it answering in Hebrew only.
+      Caught on the emulator; a test now starts the stand-in. `6ea1c5f`
+- [x] T1044 `server/scripts/one_real_request.mjs`: one request to 127.0.0.1 only,
+      a dry run unless explicitly authorised, a fixed synthetic message, no retry.
+      Tested against the stand-in (recognised as such), the keyless entry
+      (NOT_CONFIGURED) and no Worker. Not run with a key.
+- [x] T1045 Phone-test path re-verified. Profile APK rebuilt (SHA-256
+      `48e33234…`). `phone_test.ps1` installed and opened it on the emulator. Driven
+      by hand: English app with a Hebrew message gives an English answer; Hebrew app
+      with an English message gives a Hebrew answer. Live tests 9/9 (stand-in) and
+      5/5 (keyless production entry). Release APK with both dev flags: 0 violations.
+- [x] T1046 Instructions: local key (quickstart K), one real request with costs,
+      models and safeguards (R), spend-alert trial (S). FR-16 against FR-27 clarified
+      (research R12). On-device OCR plan (`docs/PLAN_ON_DEVICE_OCR.md`).
+- [x] T1048 The report tool carried an empty schema, so a real model would have had
+      to guess the fields, and most real answers would have failed validation
+      (502). It now carries the JSON Schema derived from `ModelAssessmentSchema`;
+      the token allowance is 3,200 and the reservation stays 6 cents. Found while
+      costing the first real request. `58792f5`
+- [x] T1047 Regression: `flutter analyze` clean; `flutter test` 1,157 passed; server
+      node 1,020 passed (3 todo), workerd 122 passed, typecheck clean, audit 0;
+      device journeys 45/45; live AI device test 9/9 again after T1048.
 
 ## Not in Feature 010
 
 S04 History with S06 settings (FR-13 to FR-15, FR-17), OCR (FR-03, FR-05) and the
 shared summary (FR-16) are MVP Musts that are not implemented. Each needs its own
-specification; none needs an outside permission except an OCR provider choice.
+specification and none needs an outside permission. FR-16 is clarified in research
+R12; OCR runs on the device (`docs/PLAN_ON_DEVICE_OCR.md`).

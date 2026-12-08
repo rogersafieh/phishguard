@@ -1,7 +1,7 @@
 # Feature 010: what a usable beta needs
 
 **Prepared:** 2026-12-08, after Feature 009. **Updated:** 2026-12-08, after the
-Feature 010 engineering work (`specs/010-beta-readiness/`). **Status:** checklist for
+Feature 010 engineering work and the final pre-beta changes (`specs/010-beta-readiness/`). **Status:** checklist for
 the owner, not an authorisation. Nothing here is approved: every step marked
 **[Owner]** needs the owner's explicit, recorded decision before work starts.
 
@@ -15,7 +15,7 @@ checks found" (FR-27), with the checks answered by a deployed server.
 | Capability | Built | What a beta still needs |
 |---|---|---|
 | FR-23 share into the app · FR-29 language | Yes, in release builds; share-in driven on the emulator from the installed test APK | Physical-device pass |
-| FR-02 AI message check | Yes. Tested end to end through the **real** Worker on the emulator, with only Anthropic replaced by a local stand-in (7/7, both languages) | A key, a ceiling, one real request, a deployment |
+| FR-02 AI message check | Yes. Tested end to end through the **real** Worker on the emulator, with only Anthropic replaced by a local stand-in (9/9, both languages). The answer is in the app's language, whatever the message's language | A key, a ceiling, one real request, a deployment |
 | FR-24 structural link check | Yes. Tested against the real production Worker entry with no key (5/5) | A deployment |
 | FR-27 "What the checks found" | Yes; both sections done through the real Worker | Real FR-02 and FR-24 answers |
 | FR-25 threat-list hostname check | Partial; local staging only | Gates G2b, G3b, G7 to G9: **leave out** |
@@ -45,15 +45,12 @@ and has never made a real Anthropic request.
       message text the user confirms (FR-02, via the server to the AI provider) and
       the links (FR-24). Under Israeli privacy law, it needs a tester-facing privacy
       notice and a stated retention period (none is intended).
-- [ ] **[Owner]** AI answer language: the server tells the model to answer in
-      Hebrew whatever the interface language, so English-interface testers read the
-      AI's reasons in Hebrew (now laid out correctly). Keep it, or have the model
-      answer in the interface language (a prompt change, policy 1.1.0, to be tried
-      with real requests).
-- [ ] **[Owner]** Spend alerting: the daily ceiling is a hard stop (checks are
-      refused once it is reached), but no alert exists (`ALERT_WEBHOOK_URL` and the
-      hourly cron are not implemented). Accept the hard stop for a small beta, or
-      have the alert built.
+- [x] AI answer language: decided by the owner (2026-12-08). The AI answers in the
+      language chosen in the app, whatever the message's language. Built, policy
+      1.1.0 (`463cc45`). The first real request confirms that the model follows it.
+- [x] Spend alerting: built, off by default (`c5a2f7b`). The hard ceiling and the
+      kill switch are unchanged. The thresholds and the webhook are owner settings
+      (§4).
 
 ## 3. App engineering
 
@@ -82,17 +79,25 @@ and has never made a real Anthropic request.
 
 ## 4. Server engineering
 
-- [ ] **[Owner]** `npx wrangler secret put ANTHROPIC_API_KEY` on the beta Worker
-      only, never in a file. Set `DAILY_CEILING_CENTS` (for example `300` = $3.00 a
+- [ ] **[Owner]** For local tests only: a key in `server/.dev.vars`, with a Console
+      workspace spend limit (quickstart K). For the beta Worker:
+      `npx wrangler secret put ANTHROPIC_API_KEY`, never in a tracked file. Set `DAILY_CEILING_CENTS` (for example `300` = $3.00 a
       day) and `IP_LIMIT_PER_HOUR` (60). Leave `DISABLED` unset; `true` switches the
       AI check off at once, with the link check still working. Set a spend limit in
       the Anthropic Console as a second ceiling.
 - [ ] **[Owner]** One real request first (`specs/010-beta-readiness/quickstart.md`,
-      step R): it confirms that Anthropic accepts the request as sent. The local
-      stand-in enforces the documented rules but cannot prove that.
-- [ ] Upgrade the server's local dev tooling (vitest-pool-workers, wrangler,
-      miniflare) to clear 7 high advisories in tooling that never ships. The Worker's
-      own dependencies have 0.
+      step R, `server/scripts/one_real_request.mjs`). It sends nothing without an
+      explicit flag. It costs about 0.035 to 0.06 cent, and at most 2.8 cents for its
+      message; 6 cents is reserved. It confirms that Anthropic accepts the request as
+      sent and answers in the requested language. The local stand-in enforces the
+      documented rules but cannot prove that.
+- [ ] **[Owner]** Spend alerts for the beta Worker: choose `SPEND_ALERT_PERCENTS`
+      (for example `50,80`) and, if wanted, a webhook
+      (`npx wrangler secret put ALERT_WEBHOOK_URL`, https only). Leaving them unset
+      keeps alerts off.
+- [x] The server's local dev tooling upgraded (wrangler 4.171.1, targeted overrides
+      for four vulnerable leaves, no forced downgrade): `npm audit` 0 (was 7 high),
+      all server tests pass (`d935301`).
 - [ ] Deploy `phishguard-proxy` to the beta environment (`npx wrangler deploy`;
       `workers.dev` only, no routes).
 - [ ] Confirm, on the deployed server, that no message text or link reaches the
@@ -113,9 +118,10 @@ and has never made a real Anthropic request.
       TalkBack.
 - [ ] Check timing on that phone: AI and link checks over mobile data, plus the
       on-device steps.
-- [x] Regression rerun at Feature 010: `flutter analyze` clean, `flutter test`
-      1,152 passed, server 988 node + 122 workerd tests passed, device journeys
-      passed against the real local Worker.
+- [x] Regression rerun after the final pre-beta changes: `flutter analyze` clean,
+      `flutter test` 1,157 passed, server 1,020 node + 122 workerd tests passed,
+      `npm audit` 0, device journeys 45/45, live Worker tests 9/9 and 5/5. The
+      phone-test APK was rebuilt and installed with `phone_test.ps1`.
 - [ ] Wording review in Hebrew by a native reader of every state the beta shows,
       especially "not completed", "unknown" and the limits of the AI.
 
@@ -147,4 +153,11 @@ A beta does not open these. Each needs its own recorded owner decision:
 S04 History with S06 privacy settings (FR-13 to FR-15, FR-17: encrypted local
 reports, 30-day retention), screenshot OCR (FR-03, FR-05) and the shared summary
 (FR-16) are not implemented. The home screen now says plainly that results are not
-saved. None of them needs an outside permission, except a choice of OCR provider.
+saved. None of them needs an outside permission.
+
+- **FR-16** shares a reduced warning (level, advice, disclaimer; no source text,
+  identifying details or addresses) through the system share sheet. FR-27 is the
+  in-app evidence view. They differ in reader, content and direction; FR-16 needs
+  its own small feature, built once from the report (research R12).
+- **OCR:** on the device with Tesseract (Hebrew and English, Apache-2.0). The
+  screenshot never leaves the phone. Plan: `docs/PLAN_ON_DEVICE_OCR.md`.

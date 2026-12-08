@@ -14,7 +14,7 @@ needs that engineering can do without the owner's accounts.
 - **App**: Flutter 3.47.9 / Dart 3.13.7, Riverpod 3, go_router, Dio, ARB l10n
   (Hebrew template). Android only (minSdk 24, targetSdk 36).
 - **Server**: Cloudflare Worker `phishguard-proxy` (itty-router, zod,
-  `@anthropic-ai/sdk` 1.11.0, wrangler 4.165.0), Durable Objects for the limiters
+  `@anthropic-ai/sdk` 1.11.0, wrangler 4.171.1), Durable Objects for the limiters
   and the cost ceiling.
 - **Testing**: `flutter test`; `integration_test` on emulator-5556; node:test and
   vitest (workerd) on the server.
@@ -47,12 +47,20 @@ Result: pass. No gate changes.
    debuggable, so the test APK cannot be mistaken for, or published as, a release.
 4. **App-level HTTPS rule.** Android's network config is not consulted by Dart's
    HTTP client, so `Env.isAllowedBaseUrl` decides what each build may send to.
+5. **Final pre-beta changes (owner's request, 2026-12-08).** The answer language
+   follows the app language (`localeHint`, policy 1.1.0). Spend alerts are raised by
+   the cost-ceiling object after a decision and never feed back into one, so the
+   ceiling and the kill switch are untouched; the object's operations moved to a
+   runtime-agnostic module so the wiring is tested in Node. Dev tooling was upgraded
+   with targeted overrides, not the forced downgrade `npm audit` proposed.
 
 ## Artifacts
 
 - [research.md](research.md): verification, capability audit, AI review, security
   review, beta scope, test record.
 - [quickstart.md](quickstart.md): how to run and check everything, including the
-  phone procedure and the owner's first real request.
+  phone procedure, a local key (K), the owner's first real request (R) and spend
+  alerts (S).
+- `docs/PLAN_ON_DEVICE_OCR.md`: the next capability's plan.
 - [tasks.md](tasks.md): what was done, with results.
 - `docs/FEATURE_010_BETA_CHECKLIST.md`: the owner's list, updated.
