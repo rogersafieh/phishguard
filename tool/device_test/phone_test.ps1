@@ -2,7 +2,7 @@
 .SYNOPSIS
   Connects a USB-attached Android phone (or an emulator) to the LOCAL PhishGuard
   Worker, with nothing exposed to the network, then installs and opens the
-  device-test build. Feature 010, T1017.
+  device-test build. Feature 010, T1017; Feature 011 build (screenshot OCR, FR-16).
 
 .DESCRIPTION
   The Worker listens on the computer's loopback only (127.0.0.1:8787). This
@@ -47,7 +47,7 @@
 #>
 param(
   [string]$Serial,
-  [string]$Apk = (Join-Path $env:LOCALAPPDATA 'phishguard-builds\010-beta-readiness\phishguard-device-test-profile.apk'),
+  [string]$Apk = (Join-Path $env:LOCALAPPDATA 'phishguard-builds\011-screenshot-ocr-share-warning\phishguard-device-test-profile.apk'),
   [switch]$NoInstall,
   [switch]$Remove
 )

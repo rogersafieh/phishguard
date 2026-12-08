@@ -15,6 +15,7 @@ checks found" (FR-27), with the checks answered by a deployed server.
 | Capability | Built | What a beta still needs |
 |---|---|---|
 | FR-23 share into the app · FR-29 language | Yes, in release builds; share-in driven on the emulator from the installed test APK | Physical-device pass |
+| FR-03/FR-05 screenshot OCR (on the phone) · FR-16 shareable warning | Yes, in release builds (Feature 011); OCR, the photo picker, a picture shared from the Files app and the Android share sheet driven on the emulator | Physical-device pass, including a low-end phone for reading time |
 | FR-02 AI message check | Yes. Tested end to end through the **real** Worker on the emulator, with only Anthropic replaced by a local stand-in (9/9, both languages). The answer is in the app's language, whatever the message's language | A key, a ceiling, one real request, a deployment |
 | FR-24 structural link check | Yes. Tested against the real production Worker entry with no key (5/5) | A deployment |
 | FR-27 "What the checks found" | Yes; both sections done through the real Worker | Real FR-02 and FR-24 answers |
@@ -113,9 +114,10 @@ and has never made a real Anthropic request.
 
 - [ ] **[Owner]** One full pass on at least one physical phone (T652, T1025). Ready:
       `tool/device_test/phone_test.ps1` and the test APK in
-      `%LOCALAPPDATA%\phishguard-builds\010-beta-readiness\` (SHA-256 beside it).
-      Cover cold start, sharing from SMS and WhatsApp, both languages, 200 % text and
-      TalkBack.
+      `%LOCALAPPDATA%\phishguard-builds\011-screenshot-ocr-share-warning\` (SHA-256
+      beside it). Cover cold start, sharing from SMS and WhatsApp, both languages,
+      200 % text and TalkBack, and since Feature 011 a screenshot from the gallery and
+      from WhatsApp, its reading time, and sharing a warning.
 - [ ] Check timing on that phone: AI and link checks over mobile data, plus the
       on-device steps.
 - [x] Regression rerun after the final pre-beta changes: `flutter analyze` clean,
@@ -151,13 +153,17 @@ A beta does not open these. Each needs its own recorded owner decision:
 ## 8. Not in the beta, still MVP "Musts"
 
 S04 History with S06 privacy settings (FR-13 to FR-15, FR-17: encrypted local
-reports, 30-day retention), screenshot OCR (FR-03, FR-05) and the shared summary
-(FR-16) are not implemented. The home screen now says plainly that results are not
-saved. None of them needs an outside permission.
+reports, 30-day retention) is not implemented. The home screen says plainly that
+results are not saved. It needs no outside permission.
 
-- **FR-16** shares a reduced warning (level, advice, disclaimer; no source text,
-  identifying details or addresses) through the system share sheet. FR-27 is the
-  in-app evidence view. They differ in reader, content and direction; FR-16 needs
-  its own small feature, built once from the report (research R12).
-- **OCR:** on the device with Tesseract (Hebrew and English, Apache-2.0). The
-  screenshot never leaves the phone. Plan: `docs/PLAN_ON_DEVICE_OCR.md`.
+**Done in Feature 011 (2026-12-08):** screenshot OCR (FR-03, FR-05), on the phone,
+in Hebrew, Arabic and English (PRD Amendment 008), and the shareable warning (FR-16).
+Both are in release builds; both still need the physical-device pass in §1.
+
+- **FR-16** shares a reduced warning built from fixed sentences only (the level,
+  attributed to the AI assessment; advice by reason category; a disclaimer; no
+  source text, identifying details or addresses) through the Android share sheet,
+  after a preview. FR-27 remains the in-app evidence view.
+- **OCR:** on the device with Tesseract 5.5.1 (Hebrew, Arabic and English models,
+  Apache-2.0). The screenshot never leaves the phone and is never stored. Record:
+  `specs/011-screenshot-ocr-share-warning/research.md`.

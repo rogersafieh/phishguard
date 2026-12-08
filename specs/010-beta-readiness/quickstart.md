@@ -48,10 +48,13 @@ English, and the reverse) and 5/5.
    powershell -ExecutionPolicy Bypass -File tool\device_test\phone_test.ps1
    ```
    It checks the Worker, runs `adb reverse tcp:8787 tcp:8787`, installs
-   `%LOCALAPPDATA%\phishguard-builds\010-beta-readiness\phishguard-device-test-profile.apk`
-   and opens the app. Check the APK first against `SHA256SUMS.txt` in the same folder.
+   `%LOCALAPPDATA%\phishguard-builds\011-screenshot-ocr-share-warning\phishguard-device-test-profile.apk`
+   (the newest build; the Feature 010 build stays in its own folder) and opens the
+   app. Check the APK first against `SHA256SUMS.txt` in the same folder.
 4. Try: paste a message; share one from SMS or WhatsApp (Share → PhishGuard AI);
-   both languages; a link check from the summary; system font at 200 %; TalkBack.
+   both languages; a link check from the summary; system font at 200 %; TalkBack;
+   a screenshot (Home → "Check a screenshot", or Share → PhishGuard AI from the
+   gallery or WhatsApp) and "Share a warning" on its report.
    Every AI answer is the stand-in's ("תשובת דמה מקומית", or "Local stand-in
    answer" when the app is in English), in the app's language whatever the
    message's language.
@@ -102,9 +105,11 @@ appears in the source code, in Git, in a log, in a screenshot or in the app.
    ```
 
    Find the line `ANTHROPIC_API_KEY=` and paste the key straight after the `=`, with
-   no quotes and no spaces. While you are there, set a small daily ceiling for local
-   tests, `DAILY_CEILING_CENTS=50` ($0.50 a day). Optionally set
-   `SPEND_ALERT_PERCENTS=50,80` (see S). Save and close.
+   no quotes and no spaces. While you are there, set the approved test budget:
+   `DAILY_CEILING_CENTS=50` ($0.50 a day), `SPEND_ALERT_PERCENTS=50,80,100` and
+   `ALERT_WEBHOOK_URL=` left empty (no external webhook). Save and close.
+   (`npm run dev:real-test`, used in step 5 and in R, forces these three values
+   whatever the file says, so a typo here cannot raise the budget.)
 
    Never put the key in `server\.dev.vars.example`, `wrangler.toml` or any other
    file Git tracks. Never type it after `--var` on a command line (it stays in your
@@ -128,9 +133,13 @@ appears in the source code, in Git, in a log, in a screenshot or in the app.
 
    This prints `True` and nothing else.
 
-5. **Start the Worker on this computer only** (step B):
-   `cd server; npx wrangler dev --ip 127.0.0.1 --port 8788 --local`. Wrangler's
-   start-up list shows the key as `(hidden)`. The Worker never logs it: its log lines
+5. **Start the Worker on this computer only**, with the approved budget:
+   `cd server; npm run dev:real-test`. That is `wrangler dev --ip 127.0.0.1 --port
+   8788 --local` with `DAILY_CEILING_CENTS:50`, `SPEND_ALERT_PERCENTS:50,80,100` and
+   an empty `ALERT_WEBHOOK_URL` forced on the command line (a unit test,
+   `server/test/real_test_budget.test.ts`, keeps the script that way). Wrangler's
+   start-up list names the key and the three budget variables, each with its value
+   shown as `(hidden)`. The Worker never logs it: its log lines
    hold the request id, the duration and the status only. Do not use `--ip 0.0.0.0`,
    `--remote` or a tunnel (cloudflared, ngrok): each would take the Worker off this
    computer.
@@ -153,8 +162,12 @@ limit, `DAILY_CEILING_CENTS=50`), and nothing else using that key.
 **What is sent:** one fixed, synthetic Hebrew parcel-scam message (no personal data;
 its link uses the reserved `.example` domain), with the answer language Hebrew.
 
-**Models:** `claude-haiku-5-5` answers. `claude-sonnet-5-5` is called only if Haiku
-refuses, which is unlikely for this message.
+**Models:** `claude-haiku-5-5` answers. **If Haiku refuses** (its answer stops with
+`stop_reason: "refusal"`), **the Worker makes a second, separately billed request** to
+`claude-sonnet-5-5`. That is unlikely for this message. Both requests fall inside the
+6 cents the Worker reserves before the first call, and both count against the
+50-cent daily ceiling. No other error triggers the second request, and the Worker
+never retries the same model.
 
 **Expected cost** (Haiku 5.5: $0.10 per million input tokens and $0.50 per million
 output tokens; Sonnet 5.5: $2 and $10):
@@ -168,7 +181,8 @@ output tokens; Sonnet 5.5: $2 and $10):
 
 **Steps:**
 
-1. Terminal 1: `cd server; npx wrangler dev --ip 127.0.0.1 --port 8788 --local`.
+1. Terminal 1: `cd server; npm run dev:real-test` (the 50-cent ceiling and the
+   50/80/100 % alerts, no webhook).
 2. Terminal 2, from the repository root, a dry run that sends nothing:
    `node server/scripts/one_real_request.mjs --language he`.
    It prints the target, the message, the models and the costs above.
@@ -208,6 +222,13 @@ day. An alert is one `spendAlert` log line and, if `ALERT_WEBHOOK_URL` is set
 (`{"text": ..., "alert": {kind, day, percent, spentCents, ceilingCents}}`). It
 carries no message, request id, token or IP address. The webhook address is a secret
 and is never logged. Alerts never change a decision.
+
+With the approved test budget (50 cents, alerts at 50, 80 and 100 %, no webhook) the
+alerts are log lines in the Worker's window only. The Worker reserves 6 cents before
+each check, so 8 checks fit in a day and the 9th is refused; settled spend then stays
+just under 50 cents, so the 100 % threshold seldom fires on its own. The
+`ceiling_reached` alert, logged when the ceiling refuses a check, is the 100 % signal
+to watch for.
 
 To see it work with the stand-in, keep step A's first terminal (the Anthropic
 stand-in) running, then start a loopback receiver and the stand-in Worker with

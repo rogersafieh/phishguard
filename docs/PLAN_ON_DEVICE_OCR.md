@@ -1,7 +1,11 @@
 # Next capability: on-device OCR for screenshots (FR-03, FR-04, FR-05)
 
-**Prepared:** 2026-12-08, at the end of Feature 010. **Status:** plan only. Nothing
-here is built or authorised; it is the input for the next feature's specification.
+**Prepared:** 2026-12-08, at the end of Feature 010. **Status:** superseded. The
+owner approved on-device OCR on 2026-12-08 (`docs/PRD_AMENDMENT_008_on_device_ocr.md`),
+with Arabic added to Hebrew and English, and Feature 011 built it
+(`specs/011-screenshot-ocr-share-warning/`). Where this plan and Feature 011 differ,
+Feature 011's research record governs: Tesseract4Android is distributed through JitPack,
+not Maven Central, and is vendored as a checked AAR; no picker plugin is used.
 
 ## What the PRD asks for
 
