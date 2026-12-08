@@ -29,6 +29,6 @@ class_name = "CostCeiling"
 tag = "v1"
 new_classes = ["InstallRateLimiter", "IpRateLimiter", "CostCeiling"]
 
-# --- Phase N (T097) adds the hourly cost-alert cron trigger here ---
-# [triggers]
-# crons = ["0 * * * *"]
+# Spending alerts (Feature 010) need no cron trigger: the cost-ceiling object
+# raises one when settled spend passes a threshold (SPEND_ALERT_PERCENTS, off
+# unless set) or when the ceiling refuses a check.

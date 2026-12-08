@@ -3,30 +3,37 @@
 // stale-reservation eviction and a daily UTC-midnight reset (research §11.2).
 // The per-instance serialisation of the runtime makes reserve/reconcile atomic.
 //
-// This class is a thin storage wrapper; all state transitions live in the pure,
-// runtime-agnostic cost_logic.ts (unit-tested without the Workers runtime).
+// This class is a thin storage wrapper. The state transitions live in the
+// pure, runtime-agnostic cost_logic.ts, and the operations with their
+// spending alerts (Feature 010) in cost_ceiling_ops.ts; both are unit-tested
+// without the Workers runtime.
 
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../types.ts';
 import type { LimitDecision } from './sliding_window.ts';
+import type { CostState } from './cost_logic.ts';
 import {
-  type CostState,
-  initialState,
-  normalizeState,
-  reconcile,
-  reserve,
-  resolveCeilingCents,
-} from './cost_logic.ts';
+  type CostCeilingDeps,
+  reconcileCost,
+  reserveCost,
+} from './cost_ceiling_ops.ts';
+import { deliverSpendAlert } from '../alerts/spend_alert_delivery.ts';
 
 const STORAGE_KEY = 'state';
 
 export class CostCeiling extends DurableObject<Env> {
-  private async load(now: number): Promise<CostState> {
-    const stored = await this.ctx.storage.get<CostState>(STORAGE_KEY);
-    const ceilingCents = resolveCeilingCents(this.env.DAILY_CEILING_CENTS);
-    const base = stored ?? initialState(ceilingCents, now);
-    // Keep the ceiling in sync with the (possibly updated) env value.
-    return normalizeState({ ...base, ceilingCents }, now);
+  private deps(): CostCeilingDeps {
+    return {
+      store: {
+        get: () => this.ctx.storage.get<CostState>(STORAGE_KEY),
+        put: (state) => this.ctx.storage.put(STORAGE_KEY, state),
+      },
+      settings: this.env,
+      // Off the request's path: a slow or failing webhook never delays a
+      // check or its answer.
+      sendAlert: (alert) =>
+        this.ctx.waitUntil(deliverSpendAlert(alert, this.env.ALERT_WEBHOOK_URL)),
+    };
   }
 
   /// Reserves the worst-case cost for one request. Returns a 429-shaped
@@ -35,11 +42,7 @@ export class CostCeiling extends DurableObject<Env> {
     requestId: string;
     maxCents: number;
   }): Promise<LimitDecision> {
-    const now = Date.now();
-    const loaded = await this.load(now);
-    const { state, decision } = reserve(loaded, now, input);
-    await this.ctx.storage.put(STORAGE_KEY, state);
-    return decision;
+    return reserveCost(this.deps(), input);
   }
 
   /// Settles actual spend and releases the reservation. Invoked by the caller
@@ -48,9 +51,6 @@ export class CostCeiling extends DurableObject<Env> {
     requestId: string;
     actualCents: number;
   }): Promise<void> {
-    const now = Date.now();
-    const loaded = await this.load(now);
-    const state = reconcile(loaded, now, input);
-    await this.ctx.storage.put(STORAGE_KEY, state);
+    return reconcileCost(this.deps(), input);
   }
 }

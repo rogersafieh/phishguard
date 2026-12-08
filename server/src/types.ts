@@ -33,5 +33,10 @@ export interface Env {
   IP_LIMIT_PER_HOUR: string;
   // "true" trips the emergency kill switch (every analyze returns an error).
   DISABLED: string;
+  // Spending alerts (Feature 010), off unless set: whole percentages of the
+  // daily ceiling, e.g. "50,80". See durable/spend_alerts.ts.
+  SPEND_ALERT_PERCENTS?: string;
+  // Optional https:// address a spending alert is POSTed to. A secret (set
+  // with `wrangler secret put`), never logged.
   ALERT_WEBHOOK_URL: string;
 }

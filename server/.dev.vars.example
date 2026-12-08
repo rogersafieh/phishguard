@@ -20,5 +20,19 @@ IP_LIMIT_PER_HOUR=60
 # AI-free link check stays available. Any other value leaves the service on.
 DISABLED=false
 
-# Destination for the hourly cost alert (owner task T014). Leave blank to disable.
+# Spending alerts (Feature 010). Off unless set. Whole percentages of
+# DAILY_CEILING_CENTS, comma-separated, at most 5, e.g. 50,80. When settled
+# AI spend passes one, the Worker logs one "spendAlert" line (once per
+# threshold per UTC day) and, if ALERT_WEBHOOK_URL is set, posts it there.
+# With alerts on, a check refused by the ceiling also alerts, once a day.
+# An alert carries the UTC day, the threshold, the spend and the ceiling:
+# never a message, request id, install token or IP address. Alerts never
+# change a decision: the ceiling and DISABLED work exactly as without them.
+SPEND_ALERT_PERCENTS=
+
+# Optional: where spending alerts are POSTed, as JSON {"text": ..., "alert": {...}}
+# (Slack-compatible). https:// only; http:// only to 127.0.0.1 or localhost,
+# for local tests. A secret: in production set it with
+# `npx wrangler secret put ALERT_WEBHOOK_URL`. It is never logged. Blank: the
+# log line only.
 ALERT_WEBHOOK_URL=

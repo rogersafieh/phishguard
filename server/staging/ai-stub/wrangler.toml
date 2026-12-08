@@ -33,6 +33,9 @@ ANTHROPIC_STUB_BASE_URL = "http://127.0.0.1:8790"
 DAILY_CEILING_CENTS = "500"
 IP_LIMIT_PER_HOUR = "60"
 DISABLED = "false"
+# Spending alerts: off, as in production by default. To try them locally:
+#   --var SPEND_ALERT_PERCENTS:50 --var ALERT_WEBHOOK_URL:http://127.0.0.1:<port>/hook
+SPEND_ALERT_PERCENTS = ""
 ALERT_WEBHOOK_URL = ""
 
 [[durable_objects.bindings]]
