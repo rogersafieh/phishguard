@@ -41,8 +41,8 @@ part 'analysis_dtos.g.dart';
 /// Request body for `POST /v1/analyze`.
 ///
 /// `data-model.md` §1.7: `text` 1–5000 and not whitespace-only;
-/// `requestId` a UUIDv4; `localeHint` ISO 639-1, advisory only (FR-016),
-/// default `he`; `clientVersion` semver.
+/// `requestId` a UUIDv4; `localeHint` the app language code (FR-29), which the
+/// answer is written in (Feature 010), default `he`; `clientVersion` semver.
 @Freezed(toStringOverride: false)
 abstract class AnalyzeRequest with _$AnalyzeRequest {
   /// Creates an [AnalyzeRequest].

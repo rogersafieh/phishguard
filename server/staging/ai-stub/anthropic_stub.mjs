@@ -2,8 +2,9 @@
 // real Worker (staging/ai-stub/worker.ts) can run its whole AI path with no
 // account, no key and no billable request.
 //
-// It is NOT a model. Its answers are fixed, synthetic and in Hebrew, and every
-// report it shapes says so in its first reason ("תשובת דמה מקומית"), so a
+// It is NOT a model. Its answers are fixed and synthetic, in the language the
+// Worker's system prompt asks for (Hebrew or English, Feature 010), and every
+// reason says so ("תשובת דמה מקומית" / "Local stand-in answer"), so a
 // screenshot can never be mistaken for a real AI assessment.
 //
 // It does enforce the request rules the real API documents for the models the
@@ -32,7 +33,33 @@ const PORT = Number(process.argv[2] ?? 8790);
 const MODELS = new Set(['claude-haiku-5-5', 'claude-sonnet-5-5']);
 const FORCED_TOOL_REJECTED = new Set(['claude-sonnet-5-5']);
 const TOOL = 'emit_risk_report';
-const LABEL = 'תשובת דמה מקומית: ';
+/// The fixed wording, per answer language.
+const WORDING = {
+  he: {
+    label: 'תשובת דמה מקומית: ',
+    urgency: 'ההודעה לוחצת לפעול מהר.',
+    payment: 'ההודעה מבקשת תשלום או פרטי כרטיס.',
+    link: 'ההודעה מפנה לקישור. אל תפתחו אותו מתוך ההודעה.',
+    none: 'לא נמצאו בהודעה סימנים מובהקים.',
+    actions: ['אל תלחצו על קישורים בהודעה.', 'פנו לגוף הרלוונטי דרך האתר או המספר הרשמיים שלו.'],
+    limitation: 'זו תשובת דמה מקומית לבדיקות, ולא הערכה של מודל.',
+  },
+  en: {
+    label: 'Local stand-in answer: ',
+    urgency: 'The message pushes you to act fast.',
+    payment: 'The message asks for a payment or card details.',
+    link: 'The message points to a link. Do not open it from the message.',
+    none: 'No clear signs were found in the message.',
+    actions: ['Do not tap links in the message.', 'Contact the organisation through its official website or phone number.'],
+    limitation: "This is a local stand-in answer for testing, not a model's assessment.",
+  },
+};
+
+/// The answer language the Worker's system prompt asks for, as a real model
+/// would follow it: the app's language, not the message's.
+function languageOf(body) {
+  return /strings in English/.test(String(body.system ?? '')) ? 'en' : 'he';
+}
 
 function error(status, type, message) {
   return { status, body: { type: 'error', error: { type, message } } };
@@ -67,26 +94,24 @@ function validate(body) {
 }
 
 /// The synthetic assessment for [text]. Plain signals only; not a model.
-function assessment(text) {
+function assessment(text, language) {
+  const w = WORDING[language];
   const hasLink = /https?:\/\/|www\./i.test(text);
   const urgent = /דחוף|מיד|היום|חסום|urgent|immediately|blocked|suspend/i.test(text);
   const payment = /תשלום|לתשלום|כרטיס|אשראי|pay|payment|card/i.test(text);
   const reasons = [];
-  if (urgent) reasons.push({ category: 'urgency', text: `${LABEL}ההודעה לוחצת לפעול מהר.` });
-  if (payment) reasons.push({ category: 'payment_request', text: `${LABEL}ההודעה מבקשת תשלום או פרטי כרטיס.` });
-  if (hasLink) reasons.push({ category: 'url_structure', text: `${LABEL}ההודעה מפנה לקישור. אל תפתחו אותו מתוך ההודעה.` });
+  if (urgent) reasons.push({ category: 'urgency', text: `${w.label}${w.urgency}` });
+  if (payment) reasons.push({ category: 'payment_request', text: `${w.label}${w.payment}` });
+  if (hasLink) reasons.push({ category: 'url_structure', text: `${w.label}${w.link}` });
   if (reasons.length === 0) {
-    reasons.push({ category: 'other', text: `${LABEL}לא נמצאו בהודעה סימנים מובהקים.` });
+    reasons.push({ category: 'other', text: `${w.label}${w.none}` });
   }
   const riskLevel = reasons.length >= 2 ? 'high' : hasLink || urgent || payment ? 'medium' : 'low';
   return {
     riskLevel,
     reasons,
-    recommendedActions: [
-      'אל תלחצו על קישורים בהודעה.',
-      'פנו לגוף הרלוונטי דרך האתר או המספר הרשמיים שלו.',
-    ],
-    limitations: ['זו תשובת דמה מקומית לבדיקות, ולא הערכה של מודל.'],
+    recommendedActions: [...w.actions],
+    limitations: [w.limitation],
     urlFindings: [],
   };
 }
@@ -120,7 +145,7 @@ function respond(body) {
   if (text.includes('STUB_REFUSE_ALL') || (primary && text.includes('STUB_REFUSE_PRIMARY'))) {
     return { status: 200, body: message(body, [], 'refusal') };
   }
-  const input = assessment(text);
+  const input = assessment(text, languageOf(body));
   if (text.includes('STUB_INVALID')) input.riskLevel = 'critical';
   const toolUse = { type: 'tool_use', id: `toolu_stub_${Date.now()}`, name: TOOL, input };
   return { status: 200, body: message(body, [toolUse], 'tool_use') };

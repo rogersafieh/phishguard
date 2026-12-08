@@ -17,10 +17,16 @@
 
 import { ApiError } from '../errors.ts';
 import {
+  LANGUAGE_SCOPE_LIMITATION,
+  LANGUAGE_SCOPE_LIMITATION_EN,
   LANGUAGE_SCOPE_LIMITATION_HE,
   LANGUAGE_SCOPE_LIMITATION_KEY,
 } from '../content/limitations.ts';
 import type { RequestContext } from '../context.ts';
+import {
+  responseLanguageFor,
+  type ResponseLanguage,
+} from '../content/response_language.ts';
 import type { Env } from '../types.ts';
 import { releaseReservation } from '../middleware/limits.ts';
 import { evaluateLanguageScope } from '../providers/language_scope.ts';
@@ -46,17 +52,31 @@ import { normaliseHost } from './sanitize.ts';
 // import site for the T111 client parity test) and re-exported here so route
 // callers keep one import.
 export {
+  LANGUAGE_SCOPE_LIMITATION_EN,
   LANGUAGE_SCOPE_LIMITATION_HE,
   LANGUAGE_SCOPE_LIMITATION_KEY,
 };
 
 // T044: wording for a residual refusal. It must NOT reveal that the upstream
 // model refused — telling an attacker what triggers a refusal helps them.
-const UNEVALUATED_REASON_HE = 'לא ניתן היה להעריך את ההודעה הזאת.';
-const UNEVALUATED_ACTION_HE =
-  'אמתו את הפנייה בערוץ רשמי ועצמאי לפני כל פעולה.';
-const UNEVALUATED_LIMITATION_HE =
-  'השירות לא הצליח להעריך את ההודעה הזאת, ולכן אין קביעה לגבי רמת הסיכון.';
+// Feature 010: in the answer's language, like everything the model writes.
+const UNEVALUATED: Readonly<
+  Record<ResponseLanguage, { reason: string; action: string; limitation: string }>
+> = {
+  he: {
+    reason: 'לא ניתן היה להעריך את ההודעה הזאת.',
+    action: 'אמתו את הפנייה בערוץ רשמי ועצמאי לפני כל פעולה.',
+    limitation:
+      'השירות לא הצליח להעריך את ההודעה הזאת, ולכן אין קביעה לגבי רמת הסיכון.',
+  },
+  en: {
+    reason: 'This message could not be evaluated.',
+    action:
+      'Verify the approach through an official, independent channel before doing anything.',
+    limitation:
+      'The service could not evaluate this message, so no risk level is given.',
+  },
+};
 
 // --- handler -----------------------------------------------------------------
 
@@ -76,12 +96,15 @@ export async function handleAnalyze(
 
   const usage: UsageRecord[] = [];
   const { reservation } = app;
+  // The user's app language, never the message's (Feature 010).
+  const language = responseLanguageFor(body.localeHint);
   let output: AnalyzeOutput;
 
   try {
     output = await provider.analyzeText({
       requestId: body.requestId,
       text: body.text,
+      language,
       signal: request.signal,
       usageSink: (record) => usage.push(record),
     });
@@ -98,7 +121,7 @@ export async function handleAnalyze(
     }
   }
 
-  const report = buildReport(body.requestId, body.text, output);
+  const report = buildReport(body.requestId, body.text, language, output);
   return new Response(JSON.stringify(report), {
     status: 200,
     headers: { 'content-type': 'application/json' },
@@ -140,13 +163,14 @@ function isAbortLike(error: unknown): boolean {
 function buildReport(
   requestId: string,
   text: string,
+  language: ResponseLanguage,
   output: AnalyzeOutput,
 ): RiskReport {
   const assessment = output.refused
-    ? refusalAssessment()
+    ? refusalAssessment(language)
     : parseAssessment(output.report);
 
-  const scoped = applyLanguageScope(assessment, text);
+  const scoped = applyLanguageScope(assessment, text, language);
   const sanitised = sanitiseAssessment(scoped);
 
   const final = RiskReportSchema.safeParse({
@@ -182,12 +206,13 @@ function parseAssessment(raw: unknown): ModelAssessment {
 
 /// T044: a residual refusal becomes an honest `unknown`, not an error and
 /// never a confident verdict.
-function refusalAssessment(): ModelAssessment {
+function refusalAssessment(language: ResponseLanguage): ModelAssessment {
+  const wording = UNEVALUATED[language];
   return {
     riskLevel: 'unknown',
-    reasons: [{ category: 'other', text: UNEVALUATED_REASON_HE }],
-    recommendedActions: [UNEVALUATED_ACTION_HE],
-    limitations: [UNEVALUATED_LIMITATION_HE],
+    reasons: [{ category: 'other', text: wording.reason }],
+    recommendedActions: [wording.action],
+    limitations: [wording.limitation],
     urlFindings: [],
   };
 }
@@ -200,9 +225,12 @@ function refusalAssessment(): ModelAssessment {
 function applyLanguageScope(
   assessment: ModelAssessment,
   text: string,
+  language: ResponseLanguage,
 ): ModelAssessment {
   const existing = assessment.limitations ?? [];
-  const modelReported = existing.includes(LANGUAGE_SCOPE_LIMITATION_HE);
+  const modelReported =
+    existing.includes(LANGUAGE_SCOPE_LIMITATION_HE) ||
+    existing.includes(LANGUAGE_SCOPE_LIMITATION_EN);
   const net = evaluateLanguageScope(text);
 
   if (!modelReported && !net.shouldOverrideToUnknown) {
@@ -211,7 +239,7 @@ function applyLanguageScope(
 
   const limitations = modelReported
     ? existing
-    : [...existing.slice(0, 5), LANGUAGE_SCOPE_LIMITATION_HE];
+    : [...existing.slice(0, 5), LANGUAGE_SCOPE_LIMITATION[language]];
 
   return { ...assessment, riskLevel: 'unknown', limitations };
 }

@@ -24,3 +24,15 @@ export const LANGUAGE_SCOPE_LIMITATION_KEY = 'report.limitations.language_scope'
 /// in the same commit.
 export const LANGUAGE_SCOPE_LIMITATION_HE =
   'ההודעה כוללת טקסט שחורג מהשפות הנתמכות, ולכן לא ניתן לקבוע רמת סיכון.';
+
+/// The same limitation for an English answer (Feature 010). Byte-identical to
+/// `reportLanguageScopeLimitation` in lib/l10n/app_en.arb, as the Hebrew one is
+/// to app_he.arb.
+export const LANGUAGE_SCOPE_LIMITATION_EN =
+  'The message contains text outside the supported languages, so a risk level cannot be determined.';
+
+/// The limitation in the answer's language.
+export const LANGUAGE_SCOPE_LIMITATION: Readonly<Record<'he' | 'en', string>> = {
+  he: LANGUAGE_SCOPE_LIMITATION_HE,
+  en: LANGUAGE_SCOPE_LIMITATION_EN,
+};

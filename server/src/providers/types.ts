@@ -2,6 +2,8 @@
 // the real Anthropic provider and the test mock are interchangeable and local
 // tests never touch the network or need an API key.
 
+import type { ResponseLanguage } from '../content/response_language.ts';
+
 /// Per-model token usage, reported to the cost-reconciliation path.
 export interface UsageRecord {
   model: string;
@@ -16,6 +18,9 @@ export type UsageSink = (usage: UsageRecord) => void;
 export interface AnalyzeInput {
   requestId: string;
   text: string;
+  /// The language the answer is written in: the user's app language, never
+  /// the message's (Feature 010).
+  language: ResponseLanguage;
   /// Combined with a per-attempt timeout inside the provider; firing it aborts
   /// the upstream call (research §12 — connection-close cancellation).
   signal: AbortSignal;

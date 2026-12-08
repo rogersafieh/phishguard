@@ -25,6 +25,7 @@ import 'package:phishguard/data/analysis/risk_report_validator.dart';
 import 'package:phishguard/domain/analysis/analysis_attempt.dart';
 import 'package:phishguard/domain/analysis/consent_decision.dart';
 import 'package:phishguard/domain/analysis/risk_report.dart';
+import 'package:phishguard/features/settings/app_language.dart';
 
 /// Client version sent as `X-Client-Version` and in the request body.
 ///
@@ -66,6 +67,10 @@ class AnalysisService extends Notifier<AnalysisAttempt> {
         requestId: requestId,
         text: decision.snapshotText,
         clientVersion: kClientVersion,
+        // The answer's language: the language the user chose for the app
+        // (FR-29), never the message's (Feature 010). Only the two-letter
+        // code is sent.
+        localeHint: ref.read(appLanguageProvider).code,
       );
       final json = await ref.read(analysisApiProvider).analyze(
             body: request.toJson(),

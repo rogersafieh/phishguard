@@ -89,7 +89,7 @@ describe('POST /v1/analyze — happy path', () => {
     const parsed = RiskReportSchema.safeParse(report);
     assert.equal(parsed.success, true);
     assert.equal(parsed.data?.requestId, REQUEST_ID);
-    assert.equal(parsed.data?.policyVersion, '1.0.0');
+    assert.equal(parsed.data?.policyVersion, '1.1.0');
     assert.equal(parsed.data?.modelVersion, 'claude-haiku-5-5');
     assert.ok(Number.isFinite(Date.parse(parsed.data?.analyzedAt ?? '')));
   });

@@ -11,7 +11,9 @@
 //
 // The ONE stand-in is upstream of the Worker: staging/ai-stub/anthropic_stub.mjs
 // answers in place of api.anthropic.com, with fixed synthetic answers that say
-// so ("תשובת דמה מקומית"). No account, no key, nothing billable.
+// so ("תשובת דמה מקומית" / "Local stand-in answer"), in the language the
+// Worker asks for: the app's language (Feature 010). No account, no key,
+// nothing billable.
 //
 // HOW TO RUN (from the repository root; see specs/010-beta-readiness/quickstart.md)
 //   node server/staging/ai-stub/anthropic_stub.mjs 8790
@@ -43,8 +45,12 @@ import '../test/widget/evidence/evidence_support.dart' show inSection;
 
 const bool kShots = bool.fromEnvironment('LIVE_SHOTS');
 
-/// The stand-in's label: its answers can never pass for a model's.
-const String kStandInLabel = 'תשובת דמה מקומית';
+/// The stand-in's label in each answer language: its answers can never pass
+/// for a model's.
+const Map<String, String> kStandInLabel = <String, String>{
+  'he': 'תשובת דמה מקומית',
+  'en': 'Local stand-in answer',
+};
 
 const Map<String, String> kMessages = <String, String>{
   'he': 'בנק הפועלים: החשבון שלך ייחסם היום. לאימות ולתשלום דחוף: https://bankhapoalim.co.il.secure-login.example/verify',
@@ -110,9 +116,11 @@ void main() {
       await shot('$language-01-home');
       await checkMessage(tester, l10n, kMessages[language]!, shotPrefix: '$language-02');
 
-      // The report: a level from the Worker, the stand-in's label visible.
+      // The report: a level from the Worker, the stand-in's label visible,
+      // in the app's language only.
       expect(find.text(l10n.riskLevelHigh), findsOneWidget);
-      expect(find.textContaining(kStandInLabel), findsWidgets);
+      expect(find.textContaining(kStandInLabel[language]!), findsWidgets);
+      expect(find.textContaining(kStandInLabel[language == 'he' ? 'en' : 'he']!), findsNothing);
       expect(find.textContaining(kMessages[language]!), findsNothing, reason: 'the report never repeats the message');
       await shot('$language-03-report');
 
@@ -135,6 +143,24 @@ void main() {
   }
 
   final he = AppLocalizationsHe();
+
+  // Feature 010, T1041: the answer follows the app's language, not the
+  // message's.
+  testWidgets('English app, Hebrew message: the answer is in English', (tester) async {
+    await launch(tester, 'en');
+    await checkMessage(tester, AppLocalizationsEn(), kMessages['he']!);
+    expect(find.textContaining(kStandInLabel['en']!), findsWidgets);
+    expect(find.textContaining(kStandInLabel['he']!), findsNothing);
+    await shot('en-08-hebrew-message-english-answer');
+  }, skip: !Env.isConfigured);
+
+  testWidgets('Hebrew app, English message: the answer is in Hebrew', (tester) async {
+    await launch(tester, 'he');
+    await checkMessage(tester, he, kMessages['en']!);
+    expect(find.textContaining(kStandInLabel['he']!), findsWidgets);
+    expect(find.textContaining(kStandInLabel['en']!), findsNothing);
+    await shot('he-11-english-message-hebrew-answer');
+  }, skip: !Env.isConfigured);
 
   testWidgets('the primary model refuses: the fallback answers with a level', (tester) async {
     await launch(tester, 'he');
