@@ -35,11 +35,20 @@ export const ATTEMPT_MODELS: readonly string[] = [
 /// it, so no attempt can bill more output than this.
 export const MAX_OUTPUT_TOKENS = 2048;
 
-/// Hard upper bound on the tokens the fixed scaffolding (system prompt, tool
-/// schema, message framing) can contribute. Asserted against the live strings
-/// in test/cost_bound.test.ts, so growing the prompt past it fails the build
-/// rather than quietly breaking the cost bound.
-export const PROMPT_OVERHEAD_TOKEN_BOUND = 2000;
+/// Hard upper bound on the tokens the fixed scaffolding can contribute: our
+/// system prompt, the tool definition with its full schema and the message
+/// framing (PROMPT_SCAFFOLD_BYTES, about 2,400 bytes since Feature 010 gave
+/// the tool its real schema), plus the instructions the API itself adds when
+/// tools are present (TOOL_USE_SYSTEM_ALLOWANCE). Asserted against the live
+/// strings in test/cost_bound.test.ts, so growing the prompt past it fails
+/// the build rather than quietly breaking the cost bound. At 3,200 the
+/// per-request reservation is still 6 cents (it would become 7 above 3,331).
+export const PROMPT_OVERHEAD_TOKEN_BOUND = 3200;
+
+/// Tokens allowed for the tool-use instructions the API adds to the system
+/// prompt when tools are sent. Anthropic documents a few hundred tokens for
+/// recent models; 600 leaves room. Checked by test/report_tool_schema.test.ts.
+export const TOOL_USE_SYSTEM_ALLOWANCE = 600;
 
 /// Maximum UTF-8 bytes one UTF-16 code unit can occupy.
 ///

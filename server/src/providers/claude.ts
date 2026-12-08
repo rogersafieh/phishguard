@@ -14,11 +14,13 @@
 // any network call. The API key is read from config, never hardcoded.
 
 import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
 import {
   LANGUAGE_NAMES,
   type ResponseLanguage,
 } from '../content/response_language.ts';
 import { ApiError } from '../errors.ts';
+import { ModelAssessmentSchema } from '../schemas/risk_report.ts';
 import {
   FALLBACK_MODEL,
   MAX_OUTPUT_TOKENS,
@@ -43,7 +45,8 @@ const FALLBACK_TIMEOUT_MS = 25_000;
 /// surfaced as the report's server-stamped `policyVersion`.
 ///
 /// 1.1.0 (Feature 010): the answer is written in the user's app language
-/// (Hebrew or English) instead of always in Hebrew.
+/// (Hebrew or English) instead of always in Hebrew, and the report tool
+/// declares the report's full schema instead of an empty one.
 export const POLICY_VERSION = '1.1.0';
 
 // --- T046: input-token ceiling ------------------------------------------------
@@ -119,17 +122,31 @@ export function systemPromptFor(language: ResponseLanguage): string {
   ].join(' ');
 }
 
+/// The report tool's input schema: the JSON Schema of ModelAssessmentSchema,
+/// the zod schema the route validates every answer with (Feature 010). It was
+/// an empty object, so the model had to guess the field names, the reason
+/// categories and the limits from the prompt, which names only two of the
+/// fields; the strict validation would then have refused most real answers
+/// (502 SCHEMA_INVALID). Deriving it keeps one source of truth.
+///
+/// Not `strict: true`: structured outputs refuse length and size keywords
+/// (`maxLength`, `maxItems`), which this schema carries as guidance and the
+/// route enforces itself. Strict mode is worth trying once a real request has
+/// confirmed this shape.
+export function reportInputSchema(): Anthropic.Tool['input_schema'] {
+  const schema = z.toJSONSchema(ModelAssessmentSchema) as Record<string, unknown>;
+  delete schema['$schema'];
+  return schema as Anthropic.Tool['input_schema'];
+}
+
 const REPORT_TOOL: Anthropic.Tool = {
   name: 'emit_risk_report',
   description:
-    'Return the structured phishing risk report for the analysed message.',
-  input_schema: {
-    type: 'object',
-    // Permissive here; the route re-validates against ModelAssessmentSchema
-    // (strict) and stamps the server-authoritative fields itself.
-    properties: {},
-    additionalProperties: true,
-  },
+    'Return the structured phishing risk report for the analysed message: a ' +
+    'categorical riskLevel, the reasons (each with a category), practical ' +
+    'recommendedActions, the limitations of this assessment, and bare ' +
+    'hostnames in urlFindings.',
+  input_schema: reportInputSchema(),
 };
 
 /// UTF-8 bytes of every fixed part of the request: the system prompt, the
