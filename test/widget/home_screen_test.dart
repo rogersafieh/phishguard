@@ -32,18 +32,19 @@ void main() {
     expect(Directionality.of(element), TextDirection.rtl);
   });
 
-  testWidgets('says results are not saved, with no saved-report count',
+  testWidgets('shows the saved-report count and that saving is on',
       (tester) async {
-    // Feature 010: there is no history feature, so the screen says once that
-    // results are not saved instead of showing a count that is always zero.
+    // Feature 012 (FR-006) replaces Feature 010's "results are not saved".
     await pumpScreen(
       tester,
       const HomeScreen(),
       overrides: offlineSafeOverrides(),
     );
 
-    expect(find.text(he.homeResultsNotSavedNotice), findsOneWidget);
-    expect(find.textContaining('דוחות שמורים'), findsNothing);
+    expect(find.text(he.homeResultsNotSavedNotice), findsNothing);
+    expect(find.textContaining(he.homeSavedCount(0)), findsOneWidget);
+    expect(find.text(he.homeSavingOnNotice), findsOneWidget);
+    expect(find.text(he.historyNoticeTitle), findsOneWidget);
   });
 
   testWidgets('the title is the app name, not a repeat of the action',

@@ -33,6 +33,9 @@ dependencies:
   # dev dependency); Feature 006 needs it at runtime for the rule pack's
   # integrity hash. Not a new package: already resolved (3.0.8).
   crypto: ^3.0.8
+  # Feature 012 (FR-005, Constitution VI): AES-256-GCM encryption of the
+  # on-phone report history. Pure Dart, Apache-2.0. Pinned.
+  cryptography: 2.9.0
   cupertino_icons: ^1.0.8
   dio: ^5.11.1
   # Feature 005 (D11): dart:ffi helpers for the vendored ada parser. Already
@@ -43,10 +46,17 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.5.0
+  # Feature 012 (FR-005, Constitution VI): keeps the history key in the
+  # Android Keystore. BSD-3-Clause. Pinned.
+  flutter_secure_storage: 11.2.0
   freezed_annotation: ^3.1.0
   go_router: ^18.1.4
   intl: ^0.20.3
   json_annotation: ^4.12.0
+  # Feature 012 (FR-004): the app-private directory for the encrypted history
+  # file. Already resolved as a transitive dependency (2.1.6); now a direct
+  # one, pinned.
+  path_provider: 2.1.6
   shared_preferences: ^2.5.6
   uuid: ^4.6.0
 

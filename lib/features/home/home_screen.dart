@@ -12,6 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:phishguard/core/ui/app_widgets.dart';
 import 'package:phishguard/features/community/community_dev_flag.dart';
+import 'package:phishguard/features/history/first_launch_notice.dart';
+import 'package:phishguard/features/history/history_providers.dart';
+import 'package:phishguard/features/history/history_settings.dart';
 import 'package:phishguard/features/home/home_controller.dart';
 import 'package:phishguard/features/references/references_dev_flag.dart';
 import 'package:phishguard/features/settings/language_picker.dart';
@@ -26,6 +29,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final savedCount = ref.watch(savedReportCountProvider);
+    final savingOn = ref.watch(historySettingsProvider).saveHistory;
     // FR-28: development builds only, and only when enabled (Feature 008).
     final communityDev =
         !kReleaseMode && ref.watch(communityReportsEnabledProvider);
@@ -37,7 +42,16 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.homeTitle),
         // FR-29: the interface language, reachable from the first screen.
-        actions: const <Widget>[LanguageButton()],
+        actions: <Widget>[
+          const LanguageButton(),
+          // Feature 012: S06 settings & privacy.
+          IconButton(
+            key: const Key('home-settings'),
+            tooltip: l10n.settingsOpenTooltip,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -45,6 +59,8 @@ class HomeScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              // Feature 012 (FR-003): explained once, on first launch.
+              const HistoryFirstLaunchNotice(),
               Text(l10n.homeIntro, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
 
@@ -96,9 +112,22 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 24),
               AppNotice(message: l10n.homeNoGuaranteeNotice),
               const SizedBox(height: 12),
+              // Feature 012 (FR-006): saved-report count and History,
+              // replacing Feature 010's "results are not saved" notice.
+              AppSecondaryButton(
+                key: const Key('home-history'),
+                label:
+                    '${l10n.homeHistoryAction} · '
+                    '${l10n.homeSavedCount(savedCount)}',
+                icon: Icons.history,
+                onPressed: () => context.push('/history'),
+              ),
+              const SizedBox(height: 8),
               AppNotice(
-                key: const Key('home-results-not-saved'),
-                message: l10n.homeResultsNotSavedNotice,
+                key: const Key('home-saving-state'),
+                message: savingOn
+                    ? l10n.homeSavingOnNotice
+                    : l10n.homeSavingOffNotice,
               ),
               if (communityDev) ...<Widget>[
                 const SizedBox(height: 16),
