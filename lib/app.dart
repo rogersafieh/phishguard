@@ -17,6 +17,10 @@ import 'package:phishguard/features/community/moderation_screen.dart';
 import 'package:phishguard/features/community/report_scam_screen.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
+import 'package:phishguard/features/history/history_screen.dart';
+import 'package:phishguard/features/history/privacy_settings_screen.dart';
+import 'package:phishguard/features/history/report_archiver.dart';
+import 'package:phishguard/features/history/saved_report_screen.dart';
 import 'package:phishguard/features/home/home_screen.dart';
 import 'package:phishguard/features/input/consent_step.dart';
 import 'package:phishguard/features/input/input_screen.dart';
@@ -64,6 +68,8 @@ class PhishGuardApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final effectiveRouter = router ?? appRouter;
     final language = ref.watch(appLanguageProvider);
+    // Feature 012 (FR-001): saves each completed report while saving is on.
+    ref.watch(reportArchiverProvider);
     return MaterialApp.router(
       title: 'PhishGuard AI',
       debugShowCheckedModeBanner: false,
@@ -144,6 +150,21 @@ GoRouter createAppRouter({
         GoRoute(
           path: '/report',
           builder: (context, state) => const ReportScreen(),
+        ),
+        // Feature 012: S04 check history, a saved report, and S06. They read
+        // only the on-phone history, so they work offline.
+        GoRoute(
+          path: '/history',
+          builder: (context, state) => const HistoryScreen(),
+        ),
+        GoRoute(
+          path: '/history/:id',
+          builder: (context, state) =>
+              SavedReportScreen(reportId: state.pathParameters['id'] ?? ''),
+        ),
+        GoRoute(
+          path: '/settings',
+          builder: (context, state) => const PrivacySettingsScreen(),
         ),
         // FR-24: the AI-free link check. `/link` is inside the same shell as
         // the compose screens, because it is a screen the user can be on with

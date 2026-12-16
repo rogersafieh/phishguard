@@ -26,6 +26,7 @@ switch. Analysis covers Hebrew and English text.
 | Report a scam, moderation, Hebrew/English switch | FR-28, FR-29 | `lib/features/community` |
 | Official reference handoff to a verified site | FR-30 | `lib/features/references` |
 | Screenshot OCR on the phone, shareable warning | FR-03, FR-05, FR-16 | `lib/features/screenshot` |
+| Check history on the phone (encrypted, 30 days), settings & privacy | FR-01, FR-13, FR-14, FR-15, FR-17 | `lib/features/history`, `lib/domain/history`, `lib/data/history` |
 
 Not in scope: reading SMS, notifications or the clipboard in the background,
 mailbox access, blocking messages, malware scanning, accounts or cloud sync.
