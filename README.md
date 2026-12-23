@@ -28,6 +28,7 @@ switch. Analysis covers Hebrew and English text.
 | Screenshot OCR on the phone, shareable warning | FR-03, FR-05, FR-16 | `lib/features/screenshot` |
 | Scam quiz on invented example messages (offline) | FR-31 | `lib/features/quiz`, `lib/domain/quiz` |
 | Help after a scam: steps, official numbers (dialler only), one trusted contact | FR-32 | `lib/features/help`, `lib/domain/help` |
+| Guide to common scams in Israel, with examples, signs and steps | FR-33 | `lib/features/guide`, `lib/domain/guide` |
 
 Not in scope: reading SMS, notifications or the clipboard in the background,
 mailbox access, blocking messages, malware scanning, accounts or cloud sync.
