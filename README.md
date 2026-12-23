@@ -27,6 +27,7 @@ switch. Analysis covers Hebrew and English text.
 | Official reference handoff to a verified site | FR-30 | `lib/features/references` |
 | Screenshot OCR on the phone, shareable warning | FR-03, FR-05, FR-16 | `lib/features/screenshot` |
 | Scam quiz on invented example messages (offline) | FR-31 | `lib/features/quiz`, `lib/domain/quiz` |
+| Help after a scam: steps, official numbers (dialler only), one trusted contact | FR-32 | `lib/features/help`, `lib/domain/help` |
 
 Not in scope: reading SMS, notifications or the clipboard in the background,
 mailbox access, blocking messages, malware scanning, accounts or cloud sync.

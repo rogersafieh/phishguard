@@ -4,8 +4,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phishguard/app.dart';
+import 'package:phishguard/data/help/trusted_contact_store.dart';
 import 'package:phishguard/data/intel/ada_licence.dart';
 import 'package:phishguard/data/ocr/ocr_licences.dart';
+import 'package:phishguard/features/help/help_providers.dart';
 import 'package:phishguard/features/settings/app_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +25,10 @@ Future<void> main() async {
       overrides: [
         languagePreferenceStoreProvider.overrideWithValue(
           LanguagePreferenceStore(preferences),
+        ),
+        // FR-32: the trusted contact, kept on this phone only.
+        trustedContactStoreProvider.overrideWithValue(
+          TrustedContactStore(preferences),
         ),
       ],
       child: const PhishGuardApp(),
