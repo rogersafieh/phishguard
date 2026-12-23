@@ -111,6 +111,13 @@ class HomeScreen extends ConsumerWidget {
                     icon: Icons.quiz_outlined,
                     onPressed: () => context.push('/quiz'),
                   ),
+                  const SizedBox(height: 8),
+                  AppSecondaryButton(
+                    key: const Key('home-help'),
+                    label: l10n.homeHelpAction,
+                    icon: Icons.support_outlined,
+                    onPressed: () => context.push('/help'),
+                  ),
                 ],
               ),
               if (communityDev) ...<Widget>[

@@ -63,6 +63,7 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var officialSiteChannel: MethodChannel? = null
     private var shareOutChannel: MethodChannel? = null
+    private var dialerChannel: MethodChannel? = null
     private var screenshotOcr: ScreenshotOcr? = null
 
     /** One background thread for reading pictures and recognising text. */
@@ -84,6 +85,9 @@ class MainActivity : FlutterActivity() {
         shareOutChannel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_OUT_CHANNEL)
                 .apply { setMethodCallHandler(::onShareOutCall) }
+        dialerChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DIALER_CHANNEL)
+                .apply { setMethodCallHandler(::onDialerCall) }
         screenshotOcr = ScreenshotOcr(this, flutterEngine.dartExecutor.binaryMessenger, worker)
         capture(intent)
     }
@@ -95,6 +99,8 @@ class MainActivity : FlutterActivity() {
         officialSiteChannel = null
         shareOutChannel?.setMethodCallHandler(null)
         shareOutChannel = null
+        dialerChannel?.setMethodCallHandler(null)
+        dialerChannel = null
         screenshotOcr?.dispose()
         screenshotOcr = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -157,6 +163,32 @@ class MainActivity : FlutterActivity() {
             .addCategory(Intent.CATEGORY_BROWSABLE)
         try {
             startActivity(view)
+            result.success(true)
+        } catch (e: ActivityNotFoundException) {
+            result.success(false)
+        }
+    }
+
+    /**
+     * FR-32 (Feature 014): opens the dialler with the `number` argument filled
+     * in. ACTION_DIAL needs no permission and never places a call; the user
+     * presses call. Anything that is not a plain phone number is refused, so
+     * no other kind of URI can be opened from here. Returns false when the
+     * number is refused or no dialler can take it.
+     */
+    private fun onDialerCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method != METHOD_DIAL) {
+            result.notImplemented()
+            return
+        }
+        val number = call.argument<String>(KEY_NUMBER)
+        if (number == null || !DIAL_NUMBER.matches(number)) {
+            result.success(false)
+            return
+        }
+        val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+        try {
+            startActivity(dial)
             result.success(true)
         } catch (e: ActivityNotFoundException) {
             result.success(false)
@@ -319,6 +351,13 @@ class MainActivity : FlutterActivity() {
         const val KEY_DESTINATION_ID = "id"
 
         const val SHARE_OUT_CHANNEL = "phishguard/share_out"
+
+        const val DIALER_CHANNEL = "phishguard/dialer"
+        const val METHOD_DIAL = "dial"
+        const val KEY_NUMBER = "number"
+
+        /** A plain phone number: an optional `+`, then 2 to 15 digits. */
+        val DIAL_NUMBER = Regex("^\\+?[0-9]{2,15}$")
         const val METHOD_SHARE_TEXT = "shareText"
         const val KEY_TITLE = "title"
 

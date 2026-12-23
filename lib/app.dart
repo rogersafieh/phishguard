@@ -17,6 +17,7 @@ import 'package:phishguard/features/community/moderation_screen.dart';
 import 'package:phishguard/features/community/report_scam_screen.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
+import 'package:phishguard/features/help/help_screen.dart';
 import 'package:phishguard/features/home/home_screen.dart';
 import 'package:phishguard/features/input/consent_step.dart';
 import 'package:phishguard/features/input/input_screen.dart';
@@ -186,6 +187,11 @@ GoRouter createAppRouter({
         GoRoute(
           path: '/quiz',
           builder: (context, state) => const QuizScreen(),
+        ),
+        // FR-32 (PRD Amendment 009): help and emergency contacts.
+        GoRoute(
+          path: '/help',
+          builder: (context, state) => const HelpScreen(),
         ),
         // FR-28, development builds only (Feature 008). In memory, never sent.
         if (communityReports && !kReleaseMode) ...<RouteBase>[
