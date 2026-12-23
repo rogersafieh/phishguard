@@ -17,6 +17,8 @@ import 'package:phishguard/features/community/moderation_screen.dart';
 import 'package:phishguard/features/community/report_scam_screen.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
+import 'package:phishguard/features/guide/scam_guide_screen.dart';
+import 'package:phishguard/features/guide/scam_type_screen.dart';
 import 'package:phishguard/features/help/help_screen.dart';
 import 'package:phishguard/features/home/home_screen.dart';
 import 'package:phishguard/features/input/consent_step.dart';
@@ -112,122 +114,121 @@ GoRouter createAppRouter({
   String initialLocation = '/home',
   bool communityReports = kCommunityReportsDev,
   bool officialReferences = kOfficialReferencesDev,
-}) =>
-    GoRouter(
-      initialLocation: initialLocation,
+}) => GoRouter(
+  initialLocation: initialLocation,
+  routes: <RouteBase>[
+    GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
+    ShellRoute(
+      builder: (context, state, child) => ComposeShell(child: child),
       routes: <RouteBase>[
         GoRoute(
-          path: '/home',
-          builder: (context, state) => const HomeScreen(),
-        ),
-        ShellRoute(
-          builder: (context, state, child) => ComposeShell(child: child),
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/input',
-              builder: (context, state) => const InputScreen(),
-            ),
-            GoRoute(
-              path: '/consent',
-              builder: (context, state) => ConsentStep(
-                returnToEvidence:
-                    state.uri.queryParameters['returnTo'] == 'evidence',
-              ),
-            ),
-            // FR-03, FR-05 (PRD Amendment 008): check a screenshot. Reading
-            // is on the device, so it works offline; the shell's banner only
-            // matters for the consent step that follows.
-            GoRoute(
-              path: '/screenshot',
-              builder: (context, state) => const ScreenshotScreen(),
-            ),
-          ],
+          path: '/input',
+          builder: (context, state) => const InputScreen(),
         ),
         GoRoute(
-          path: '/report',
-          builder: (context, state) => const ReportScreen(),
+          path: '/consent',
+          builder: (context, state) => ConsentStep(
+            returnToEvidence:
+                state.uri.queryParameters['returnTo'] == 'evidence',
+          ),
         ),
-        // FR-24: the AI-free link check. `/link` is inside the same shell as
-        // the compose screens, because it is a screen the user can be on with
-        // no connection and the offline banner belongs above it. `/link/result`
-        // is outside, for the same reason `/report` is: once a request is in
-        // flight a connectivity banner adds nothing the failure state does not
-        // already explain.
-        ShellRoute(
-          builder: (context, state, child) => ComposeShell(child: child),
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/link',
-              builder: (context, state) => const LinkInputScreen(),
-            ),
-          ],
-        ),
+        // FR-03, FR-05 (PRD Amendment 008): check a screenshot. Reading
+        // is on the device, so it works offline; the shell's banner only
+        // matters for the consent step that follows.
         GoRoute(
-          path: '/link/result',
-          builder: (context, state) => const LinkResultScreen(),
+          path: '/screenshot',
+          builder: (context, state) => const ScreenshotScreen(),
         ),
-        // FR-27: "What the checks found". Outside the compose shells, like
-        // the result screens it is opened from. Its state lives in the screen
-        // (research R1), so the route only carries what it is about.
-        GoRoute(
-          path: '/evidence',
-          builder: (context, state) => EvidenceSummaryScreen(
-            opening: state.extra is EvidenceOpening
-                ? state.extra! as EvidenceOpening
-                : null,
-          ),
-        ),
-        GoRoute(
-          path: '/evidence/link-consent',
-          builder: (context, state) => LinkRunConsentScreen(
-            subject: state.extra is String ? state.extra! as String : '',
-          ),
-        ),
-        // FR-31 (PRD Amendment 009): the scam quiz. On the device only.
-        GoRoute(
-          path: '/quiz',
-          builder: (context, state) => const QuizScreen(),
-        ),
-        // FR-32 (PRD Amendment 009): help and emergency contacts.
-        GoRoute(
-          path: '/help',
-          builder: (context, state) => const HelpScreen(),
-        ),
-        // FR-28, development builds only (Feature 008). In memory, never sent.
-        if (communityReports && !kReleaseMode) ...<RouteBase>[
-          GoRoute(
-            path: '/community/report',
-            builder: (context, state) => const ReportScamScreen(),
-          ),
-          GoRoute(
-            path: '/community/moderation',
-            builder: (context, state) => const ModerationScreen(),
-          ),
-          GoRoute(
-            path: '/community/moderation/report',
-            builder: (context, state) => ModerationDetailScreen(
-              reportId: state.extra is String ? state.extra! as String : '',
-            ),
-          ),
-        ],
-        // FR-30, development builds only (Feature 009). On the device; sends
-        // nothing.
-        if (officialReferences && !kReleaseMode) ...<RouteBase>[
-          GoRoute(
-            path: '/references',
-            builder: (context, state) => const FindReferencesScreen(),
-          ),
-          GoRoute(
-            path: '/references/detail',
-            builder: (context, state) => ReferenceDetailScreen(
-              args: state.extra is ReferenceDetailArgs
-                  ? state.extra! as ReferenceDetailArgs
-                  : null,
-            ),
-          ),
-        ],
       ],
-    );
+    ),
+    GoRoute(path: '/report', builder: (context, state) => const ReportScreen()),
+    // FR-24: the AI-free link check. `/link` is inside the same shell as
+    // the compose screens, because it is a screen the user can be on with
+    // no connection and the offline banner belongs above it. `/link/result`
+    // is outside, for the same reason `/report` is: once a request is in
+    // flight a connectivity banner adds nothing the failure state does not
+    // already explain.
+    ShellRoute(
+      builder: (context, state, child) => ComposeShell(child: child),
+      routes: <RouteBase>[
+        GoRoute(
+          path: '/link',
+          builder: (context, state) => const LinkInputScreen(),
+        ),
+      ],
+    ),
+    GoRoute(
+      path: '/link/result',
+      builder: (context, state) => const LinkResultScreen(),
+    ),
+    // FR-27: "What the checks found". Outside the compose shells, like
+    // the result screens it is opened from. Its state lives in the screen
+    // (research R1), so the route only carries what it is about.
+    GoRoute(
+      path: '/evidence',
+      builder: (context, state) => EvidenceSummaryScreen(
+        opening: state.extra is EvidenceOpening
+            ? state.extra! as EvidenceOpening
+            : null,
+      ),
+    ),
+    GoRoute(
+      path: '/evidence/link-consent',
+      builder: (context, state) => LinkRunConsentScreen(
+        subject: state.extra is String ? state.extra! as String : '',
+      ),
+    ),
+    // FR-31 (PRD Amendment 009): the scam quiz. On the device only.
+    GoRoute(path: '/quiz', builder: (context, state) => const QuizScreen()),
+    // FR-32 (PRD Amendment 009): help and emergency contacts.
+    GoRoute(path: '/help', builder: (context, state) => const HelpScreen()),
+    // FR-33 (PRD Amendment 009): the scam types guide.
+    GoRoute(
+      path: '/guide',
+      builder: (context, state) => const ScamGuideScreen(),
+      routes: <RouteBase>[
+        GoRoute(
+          path: ':id',
+          builder: (context, state) =>
+              ScamTypeScreen(typeId: state.pathParameters['id'] ?? ''),
+        ),
+      ],
+    ),
+    // FR-28, development builds only (Feature 008). In memory, never sent.
+    if (communityReports && !kReleaseMode) ...<RouteBase>[
+      GoRoute(
+        path: '/community/report',
+        builder: (context, state) => const ReportScamScreen(),
+      ),
+      GoRoute(
+        path: '/community/moderation',
+        builder: (context, state) => const ModerationScreen(),
+      ),
+      GoRoute(
+        path: '/community/moderation/report',
+        builder: (context, state) => ModerationDetailScreen(
+          reportId: state.extra is String ? state.extra! as String : '',
+        ),
+      ),
+    ],
+    // FR-30, development builds only (Feature 009). On the device; sends
+    // nothing.
+    if (officialReferences && !kReleaseMode) ...<RouteBase>[
+      GoRoute(
+        path: '/references',
+        builder: (context, state) => const FindReferencesScreen(),
+      ),
+      GoRoute(
+        path: '/references/detail',
+        builder: (context, state) => ReferenceDetailScreen(
+          args: state.extra is ReferenceDetailArgs
+              ? state.extra! as ReferenceDetailArgs
+              : null,
+        ),
+      ),
+    ],
+  ],
+);
 
 /// The application's router instance.
 final GoRouter appRouter = createAppRouter();

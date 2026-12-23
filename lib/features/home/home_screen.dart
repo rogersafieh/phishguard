@@ -113,6 +113,13 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   AppSecondaryButton(
+                    key: const Key('home-guide'),
+                    label: l10n.homeGuideAction,
+                    icon: Icons.menu_book_outlined,
+                    onPressed: () => context.push('/guide'),
+                  ),
+                  const SizedBox(height: 8),
+                  AppSecondaryButton(
                     key: const Key('home-help'),
                     label: l10n.homeHelpAction,
                     icon: Icons.support_outlined,

@@ -600,5 +600,17 @@
   "helpTrustedNameError": "Enter a name.",
   "helpTrustedPhoneError": "Enter an Israeli phone number, for example 0501234567.",
   "helpTrustedDeleteTitle": "Delete this contact?",
-  "helpTrustedDeleteBody": "The name and number will be deleted from this phone."
+  "helpTrustedDeleteBody": "The name and number will be deleted from this phone.",
+
+  "homeGuideAction": "Common scams in Israel",
+  "guideTitle": "Common scams in Israel",
+  "guideIntro": "This is how the common scams look. Learn the signs so you recognise them when they arrive.",
+  "guideExampleHeading": "Example message (invented)",
+  "guideSignsHeading": "Warning signs",
+  "guideStepsHeading": "What to do",
+  "guideLimitNotice": "These are common signs, not a complete list. A message without them can still be a scam.",
+  "guidePractiseAction": "Practise in the quiz",
+  "guideHelpAction": "What to do if I was scammed",
+  "guideNotFound": "This scam type wasn't found.",
+  "guideBackToList": "To the list of scams"
 }
