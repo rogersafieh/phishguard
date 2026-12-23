@@ -23,6 +23,7 @@ import 'package:phishguard/features/input/input_screen.dart';
 import 'package:phishguard/features/input/offline_indicator.dart';
 import 'package:phishguard/features/linkcheck/link_input_screen.dart';
 import 'package:phishguard/features/linkcheck/link_result_screen.dart';
+import 'package:phishguard/features/quiz/quiz_screen.dart';
 import 'package:phishguard/features/references/find_references_screen.dart';
 import 'package:phishguard/features/references/reference_detail_screen.dart';
 import 'package:phishguard/features/references/reference_state_row.dart';
@@ -180,6 +181,11 @@ GoRouter createAppRouter({
           builder: (context, state) => LinkRunConsentScreen(
             subject: state.extra is String ? state.extra! as String : '',
           ),
+        ),
+        // FR-31 (PRD Amendment 009): the scam quiz. On the device only.
+        GoRoute(
+          path: '/quiz',
+          builder: (context, state) => const QuizScreen(),
         ),
         // FR-28, development builds only (Feature 008). In memory, never sent.
         if (communityReports && !kReleaseMode) ...<RouteBase>[

@@ -100,6 +100,19 @@ class HomeScreen extends ConsumerWidget {
                 key: const Key('home-results-not-saved'),
                 message: l10n.homeResultsNotSavedNotice,
               ),
+              // PRD Amendment 009: learn and get help. On the device only.
+              const SizedBox(height: 16),
+              AppSection(
+                heading: l10n.homeLearnSectionTitle,
+                children: <Widget>[
+                  AppSecondaryButton(
+                    key: const Key('home-quiz'),
+                    label: l10n.homeQuizAction,
+                    icon: Icons.quiz_outlined,
+                    onPressed: () => context.push('/quiz'),
+                  ),
+                ],
+              ),
               if (communityDev) ...<Widget>[
                 const SizedBox(height: 16),
                 AppSection(

@@ -1,6 +1,21 @@
 ﻿# PhishGuard AI Constitution
 
 <!--
+Sync Impact Report — v2.7.0 → v2.8.0 (MINOR)
+Date: 2026-12-23
+Status: proposed by Fares Elias with PRD Amendment 009, for the project owner's
+review in the pull requests for features 013 to 015.
+Principles changed:
+ - VIII (MVP Scope Discipline): adds FR-31 (scam quiz), FR-32 (help and emergency
+   contacts) and FR-33 (scam types guide) as `Should` features inside the MVP
+   envelope. All three are on-device only; FR-32 opens the dialler and stores one
+   trusted contact on the phone.
+No principle is removed, inverted or weakened. MINOR.
+Artefacts: docs/PRD_AMENDMENT_009_learn_and_help.md; specs/013-scam-quiz,
+specs/014-help-contacts, specs/015-scam-guide.
+-->
+
+<!--
 Sync Impact Report — v2.6.0 → v2.7.0 (MINOR)
 Date: 2026-12-08
 Status: follows from the project owner's instruction of 2026-12-08, which
@@ -431,6 +446,10 @@ provenance and limitations, and MUST NOT combine them into a single score, level
 verdict. Its absence MUST NOT block an MVP release.
 FR-29 (interface language choice, per PRD Amendment 006) is a `Should` inside the MVP
 envelope: it MAY be implemented and shipped. Hebrew remains the default.
+FR-31 (scam quiz), FR-32 (help and emergency contacts) and FR-33 (scam types guide),
+per PRD Amendment 009, are `Should` features inside the MVP envelope: they MAY be
+implemented and shipped once that amendment is approved. None of them sends anything
+off the phone; FR-32 opens the system dialler and never places a call.
 FR-28 (community scam reports, per PRD Amendment 006) is a `Should`: it MAY be
 developed, evaluated and tested, and its flow MAY be compiled into development builds
 behind a development flag that a release build ignores. It MUST NOT be shipped or
@@ -824,4 +843,4 @@ gate above is itself a compliance checkpoint.
 proxy server for the MVP. Course-administration, grading, and infrastructure outside
 the code repository are not in scope.
 
-**Version**: 2.7.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07; 2.6.0 follows Amendment 006, authorised 2026-12-07 for local development only; 2.7.0 follows Amendment 007, authorised 2026-12-08 for local development only) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-08
+**Version**: 2.8.0 (2.3.0 text approved at G1, 2026-11-25; 2.3.1 and 2.3.2 clarifications instructed 2026-11-25; 2.4.0 approved 2026-11-26; 2.5.0 follows Amendment 005, authorised 2026-12-07; 2.6.0 follows Amendment 006, authorised 2026-12-07 for local development only; 2.7.0 follows Amendment 007, authorised 2026-12-08 for local development only; 2.8.0 follows Amendment 009, proposed 2026-12-23 for the owner's review) | **Ratified**: 2026-11-19 | **Last Amended**: 2026-12-23
