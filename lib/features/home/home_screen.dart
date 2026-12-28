@@ -144,6 +144,13 @@ class HomeScreen extends ConsumerWidget {
                     icon: Icons.description_outlined,
                     onPressed: () => context.push('/report-draft'),
                   ),
+                  const SizedBox(height: 8),
+                  AppSecondaryButton(
+                    key: const Key('home-display'),
+                    label: l10n.homeDisplayAction,
+                    icon: Icons.text_increase_outlined,
+                    onPressed: () => context.push('/display'),
+                  ),
                 ],
               ),
               if (communityDev) ...<Widget>[

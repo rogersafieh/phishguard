@@ -7,6 +7,7 @@ import 'package:phishguard/app.dart';
 import 'package:phishguard/data/help/trusted_contact_store.dart';
 import 'package:phishguard/data/intel/ada_licence.dart';
 import 'package:phishguard/data/ocr/ocr_licences.dart';
+import 'package:phishguard/features/display/display_settings_controller.dart';
 import 'package:phishguard/features/help/help_providers.dart';
 import 'package:phishguard/features/settings/app_language.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,10 @@ Future<void> main() async {
       overrides: [
         languagePreferenceStoreProvider.overrideWithValue(
           LanguagePreferenceStore(preferences),
+        ),
+        // FR-36: display mode and text size, kept on this phone only.
+        displayPreferenceStoreProvider.overrideWithValue(
+          DisplayPreferenceStore(preferences),
         ),
         // FR-32: the trusted contact, kept on this phone only.
         trustedContactStoreProvider.overrideWithValue(
