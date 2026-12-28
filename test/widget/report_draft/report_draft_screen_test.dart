@@ -113,14 +113,22 @@ void main() {
     expect(find.text(en.reportDraftCopyAction), findsOneWidget);
   });
 
-  testWidgets('the amount field accepts digits only', (tester) async {
+  testWidgets('pasted agorot are preserved in the preview', (tester) async {
     await pump(tester);
-    await type(tester, 'report-draft-amount', '12a-3.4');
+    await type(tester, 'report-draft-amount', '9.90');
+    await create(tester);
+    expect(draftText(tester), contains('9.90 ₪'));
+  });
 
-    final field = tester.widget<TextField>(
-      find.byKey(const Key('report-draft-amount')),
-    );
-    expect(field.controller!.text, '1234');
+  testWidgets('invalid amounts block preview until corrected', (tester) async {
+    await pump(tester, locale: const Locale('en'));
+    await type(tester, 'report-draft-amount', '12a-3.4');
+    await create(tester);
+    expect(find.text(en.reportDraftAmountError), findsOneWidget);
+    expect(find.byKey(const Key('report-draft-preview')), findsNothing);
+    await type(tester, 'report-draft-amount', '9,90');
+    await create(tester);
+    expect(draftText(tester), contains('9.90 ₪'));
   });
 
   testWidgets('a card number in the description is hidden in the draft', (

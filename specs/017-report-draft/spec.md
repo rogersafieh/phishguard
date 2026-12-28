@@ -27,7 +27,7 @@ draft" and read an organised text.
    appears that says no details were given and no money was sent.
 2. **Given** a link, **Then** the draft writes it as `hxxps://a[.]example` so it cannot
    be tapped by mistake, and the screen says so.
-3. **Given** a 16-digit card number or a 9-digit ID number in the free text, **Then**
+3. **Given** a 16-digit card number or a 9-digit ID number in the sender, link or description, **Then**
    the draft replaces it with a note, and the screen says other details remain.
 4. **Given** the English interface, **Then** the draft is in English.
 
@@ -44,7 +44,9 @@ to" opens the help screen (S09).
 
 ## Edge Cases
 
-- The amount field accepts only digits, at most 9, and "0" means no amount.
+- Allow up to nine whole shekel digits and up to two decimal places.
+  Preserve 9.90, accept 9,90 and grouped 1,200, and omit blank or zero amounts.
+  Invalid input blocks the preview and shows a localised correction hint.
 - Direction marks and zero-width characters carried by a paste are removed.
 - Fields are cut to fixed limits (sender 100, link 200, description 600).
 - A 10-digit phone number is not mistaken for an ID, and 12 or 20 digits are not a card.

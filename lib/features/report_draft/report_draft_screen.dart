@@ -76,7 +76,13 @@ class _ReportDraftScreenState extends ConsumerState<ReportDraftScreen> {
     }
   }
 
+  bool _showAmountError = false;
+
   void _create() {
+    if (cleanAmount(_amount.text) == null) {
+      setState(() => _showAmountError = true);
+      return;
+    }
     final language = Localizations.localeOf(context).languageCode;
     final input = IncidentInput(
       date: _date,
@@ -223,13 +229,17 @@ class _ReportDraftScreenState extends ConsumerState<ReportDraftScreen> {
         TextField(
           key: const Key('report-draft-amount'),
           controller: _amount,
-          keyboardType: TextInputType.number,
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
-          ],
-          maxLength: kMaxAmountDigits,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textDirection: TextDirection.ltr,
+          onChanged: (value) {
+            if (_showAmountError && cleanAmount(value) != null) {
+              setState(() => _showAmountError = false);
+            }
+          },
           decoration: InputDecoration(
             labelText: l10n.reportDraftAmountLabel,
+            errorText: _showAmountError ? l10n.reportDraftAmountError : null,
+            errorMaxLines: 4,
             border: const OutlineInputBorder(),
             suffixText: '₪',
             counterText: '',

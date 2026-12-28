@@ -62,7 +62,7 @@ const int kMaxLinkLength = 200;
 /// The longest free description kept.
 const int kMaxDescriptionLength = 600;
 
-/// The most digits an amount may have.
+/// Maximum digits before the decimal point.
 const int kMaxAmountDigits = 9;
 
 /// What the user entered.
@@ -91,7 +91,7 @@ class IncidentInput {
   /// What the user did.
   final Set<IncidentAction> actions;
 
-  /// Money paid, in shekels: digits only, or empty.
+  /// Money paid, in shekels with optional agorot, or empty.
   final String amount;
 
   /// The sender's number or address, or empty.
@@ -140,12 +140,18 @@ String buildIncidentDraft(IncidentInput input, {required String languageCode}) {
     '${kDraftChannelLabel.of(languageCode)}: ${channelName.of(languageCode)}',
   ];
 
-  final sender = cleanDraftText(input.sender, kMaxSenderLength);
+  final sender = maskSensitiveDigits(
+    cleanDraftText(input.sender, kMaxSenderLength),
+    languageCode: languageCode,
+  );
   if (sender.isNotEmpty) {
     final shown = _hasLetters.hasMatch(sender) ? defang(sender) : sender;
     lines.add('${kDraftSenderLabel.of(languageCode)}: $shown');
   }
-  final link = cleanDraftText(input.link, kMaxLinkLength);
+  final link = maskSensitiveDigits(
+    cleanDraftText(input.link, kMaxLinkLength),
+    languageCode: languageCode,
+  );
   if (link.isNotEmpty) {
     lines.add('${kDraftLinkLabel.of(languageCode)}: ${defang(link)}');
   }
@@ -164,7 +170,7 @@ String buildIncidentDraft(IncidentInput input, {required String languageCode}) {
   }
 
   final amount = cleanAmount(input.amount);
-  if (amount.isNotEmpty) {
+  if (amount != null && amount.isNotEmpty) {
     lines.add('${kDraftAmountLabel.of(languageCode)}: $amount ₪');
   }
 
@@ -201,15 +207,30 @@ String formatDraftDate(DateTime date) {
   return '${two(date.day)}.${two(date.month)}.${date.year}';
 }
 
-/// Keeps only the digits of [value], at most [kMaxAmountDigits], and drops
-/// leading zeros. An amount of zero is the same as no amount.
-String cleanAmount(String value) {
-  var digits = value.replaceAll(RegExp(r'\D'), '');
-  if (digits.length > kMaxAmountDigits) {
-    digits = digits.substring(0, kMaxAmountDigits);
+/// Parses an optional shekel amount without rounding or discarding digits.
+/// An empty string means no payment. A null result requires a correction.
+String? cleanAmount(String value) {
+  final text = value.trim();
+  if (text.isEmpty) return '';
+  final match = _payment.firstMatch(text);
+  if (match == null) return null;
+
+  final whole = match[1]!.replaceAll(',', '');
+  if (whole.length > kMaxAmountDigits) return null;
+  final shekels = int.parse(whole);
+  final fraction = match[2];
+  if (shekels == 0 && (fraction == null || int.parse(fraction) == 0)) {
+    return '';
   }
-  return digits.replaceFirst(RegExp('^0+'), '');
+  if (fraction == null) return '$shekels';
+  return '$shekels.${fraction.padRight(2, '0')}';
 }
+
+// A comma followed by three digits is a thousands separator. A decimal
+// fraction has one or two digits. Reject malformed grouping and mixed text.
+final RegExp _payment = RegExp(
+  r'^₪?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:₪|ש"ח|ש״ח)?$',
+);
 
 /// Trims [value], removes invisible and direction control characters (a copied
 /// message often carries them), cuts it to [maxLength], and (unless

@@ -122,10 +122,19 @@ void main() {
       }
     });
 
-    test('an amount keeps only digits and drops leading zeros', () {
+    test('an amount preserves agorot and drops leading zeros', () {
       expect(cleanAmount('0350'), '350');
       expect(cleanAmount('1,200 ש"ח'), '1200');
-      expect(cleanAmount('12345678901'), '123456789');
+      expect(cleanAmount('9.90'), '9.90');
+      expect(cleanAmount('9,9'), '9.90');
+      expect(cleanAmount('₪1,250.20'), '1250.20');
+      expect(cleanAmount('0.05'), '0.05');
+      expect(cleanAmount('0.00'), '');
+      expect(cleanAmount('12345678901'), isNull);
+      expect(cleanAmount('12.345'), isNull);
+      expect(cleanAmount('-20'), isNull);
+      expect(cleanAmount('1.2.3'), isNull);
+      expect(cleanAmount('12a-3.4'), isNull);
       expect(he(input(amount: '350')), contains('סכום ששולם: 350 ₪'));
     });
 
@@ -207,10 +216,14 @@ void main() {
       );
     });
 
-    test('the sender and link lines are not masked', () {
-      final text = en(input(sender: '0501234567', link: 'bit.ly/123456789'));
-      expect(text, contains('0501234567'));
-      expect(text, contains('bit[.]ly/123456789'));
+    test('mask IDs and cards in both sender and link before sharing', () {
+      for (final number in ['123456789', '4580-1234-1234-1234']) {
+        final text = en(input(sender: number, link: 'example.org/$number'));
+        expect(text, isNot(contains(number)));
+        expect(text, contains('example[.]org/'));
+        final marker = number.length == 9 ? kDraftIdRemoved : kDraftCardRemoved;
+        expect(marker.en.allMatches(text), hasLength(2));
+      }
     });
   });
 
