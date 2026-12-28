@@ -11,10 +11,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phishguard/domain/display/display_settings.dart';
 import 'package:phishguard/features/community/community_dev_flag.dart';
 import 'package:phishguard/features/community/moderation_detail.dart';
 import 'package:phishguard/features/community/moderation_screen.dart';
 import 'package:phishguard/features/community/report_scam_screen.dart';
+import 'package:phishguard/features/display/display_screen.dart';
+import 'package:phishguard/features/display/display_settings_controller.dart';
 import 'package:phishguard/features/evidence/evidence_summary_screen.dart';
 import 'package:phishguard/features/evidence/link_run_consent_screen.dart';
 import 'package:phishguard/features/guide/scam_guide_screen.dart';
@@ -26,12 +29,14 @@ import 'package:phishguard/features/input/input_screen.dart';
 import 'package:phishguard/features/input/offline_indicator.dart';
 import 'package:phishguard/features/linkcheck/link_input_screen.dart';
 import 'package:phishguard/features/linkcheck/link_result_screen.dart';
+import 'package:phishguard/features/phone/phone_check_screen.dart';
 import 'package:phishguard/features/quiz/quiz_screen.dart';
 import 'package:phishguard/features/references/find_references_screen.dart';
 import 'package:phishguard/features/references/reference_detail_screen.dart';
 import 'package:phishguard/features/references/reference_state_row.dart';
 import 'package:phishguard/features/references/references_dev_flag.dart';
 import 'package:phishguard/features/report/report_screen.dart';
+import 'package:phishguard/features/report_draft/report_draft_screen.dart';
 import 'package:phishguard/features/screenshot/screenshot_screen.dart';
 import 'package:phishguard/features/settings/app_language.dart';
 import 'package:phishguard/features/sharing/shared_text_listener.dart';
@@ -48,6 +53,18 @@ const Color _seedColor = Color(0xFF1565C0);
 final ThemeData appTheme = ThemeData(
   useMaterial3: true,
   colorScheme: ColorScheme.fromSeed(seedColor: _seedColor),
+);
+
+/// The dark theme (FR-36): the same seed, the dark palette.
+///
+/// Exposed so the accessibility tests measure contrast against the palette
+/// the app actually ships.
+final ThemeData appDarkTheme = ThemeData(
+  useMaterial3: true,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: _seedColor,
+    brightness: Brightness.dark,
+  ),
 );
 
 /// The root widget of PhishGuard AI.
@@ -68,6 +85,7 @@ class PhishGuardApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final effectiveRouter = router ?? appRouter;
     final language = ref.watch(appLanguageProvider);
+    final display = ref.watch(displaySettingsProvider);
     return MaterialApp.router(
       title: 'PhishGuard AI',
       debugShowCheckedModeBanner: false,
@@ -75,16 +93,34 @@ class PhishGuardApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: appTheme,
+      darkTheme: appDarkTheme,
+      themeMode: switch (display.mode) {
+        DisplayMode.system => ThemeMode.system,
+        DisplayMode.light => ThemeMode.light,
+        DisplayMode.dark => ThemeMode.dark,
+      },
       routerConfig: effectiveRouter,
       // The shared-text listener is mounted here, above the routed screens, so
       // one subscription serves the whole app and an intake arriving on any
       // screen is handled the same way (FR-23.4). It is given the router
       // explicitly because `GoRouter.of` only works inside the routed subtree.
-      builder: (context, child) => Directionality(
-        textDirection: language.textDirection,
-        child: SharedTextListener(
-          router: effectiveRouter,
-          child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => MediaQuery(
+        // FR-36: the device's text size times the user's choice, capped at
+        // the largest size the screens are tested at.
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            effectiveTextScale(
+              MediaQuery.textScalerOf(context).scale(1),
+              display.textSize,
+            ),
+          ),
+        ),
+        child: Directionality(
+          textDirection: language.textDirection,
+          child: SharedTextListener(
+            router: effectiveRouter,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
@@ -211,6 +247,21 @@ GoRouter createAppRouter({
         ),
       ),
     ],
+    // FR-34 (PRD Amendment 010): the phone number check. On the device only.
+    GoRoute(
+      path: '/phone',
+      builder: (context, state) => const PhoneCheckScreen(),
+    ),
+    // FR-36 (PRD Amendment 010): display mode and text size.
+    GoRoute(
+      path: '/display',
+      builder: (context, state) => const DisplaySettingsScreen(),
+    ),
+    // FR-35 (PRD Amendment 010): the report draft. In memory only.
+    GoRoute(
+      path: '/report-draft',
+      builder: (context, state) => const ReportDraftScreen(),
+    ),
     // FR-30, development builds only (Feature 009). On the device; sends
     // nothing.
     if (officialReferences && !kReleaseMode) ...<RouteBase>[

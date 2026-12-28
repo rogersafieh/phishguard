@@ -127,6 +127,32 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              // PRD Amendment 010: extra tools. On the device only.
+              AppSection(
+                heading: l10n.homeToolsSectionTitle,
+                children: <Widget>[
+                  AppSecondaryButton(
+                    key: const Key('home-phone'),
+                    label: l10n.homePhoneAction,
+                    icon: Icons.phone_in_talk_outlined,
+                    onPressed: () => context.push('/phone'),
+                  ),
+                  const SizedBox(height: 8),
+                  AppSecondaryButton(
+                    key: const Key('home-report-draft'),
+                    label: l10n.homeReportDraftAction,
+                    icon: Icons.description_outlined,
+                    onPressed: () => context.push('/report-draft'),
+                  ),
+                  const SizedBox(height: 8),
+                  AppSecondaryButton(
+                    key: const Key('home-display'),
+                    label: l10n.homeDisplayAction,
+                    icon: Icons.text_increase_outlined,
+                    onPressed: () => context.push('/display'),
+                  ),
+                ],
+              ),
               if (communityDev) ...<Widget>[
                 const SizedBox(height: 16),
                 AppSection(
