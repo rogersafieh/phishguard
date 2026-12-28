@@ -51,3 +51,10 @@ writeFileSync('summary.json', JSON.stringify({ ...result, coverage, hit, found }
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
 }
+
+// Quality gate: coverage was 94.97% when CI was added (28.12.2026).
+const minimum = 90;
+if (coverage < minimum) {
+  console.error(`Line coverage ${coverage}% is below the ${minimum}% minimum.`);
+  process.exit(1);
+}
