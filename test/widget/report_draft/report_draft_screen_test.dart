@@ -47,17 +47,18 @@ String draftText(WidgetTester tester) => tester
     .data!;
 
 void main() {
-  testWidgets('starts with the form, the privacy notice and today\'s date', (
-    tester,
-  ) async {
-    await pump(tester);
+  testWidgets(
+    'starts with the form, the privacy notice and the date of today',
+    (tester) async {
+      await pump(tester);
 
-    expect(find.byKey(const Key('report-draft-form')), findsOneWidget);
-    expect(find.text(he.reportDraftIntro), findsOneWidget);
-    expect(find.text(he.reportDraftNotStoredNotice), findsOneWidget);
-    expect(find.text(he.reportDraftDateButton('28.12.2026')), findsOneWidget);
-    expect(find.byKey(const Key('report-draft-preview')), findsNothing);
-  });
+      expect(find.byKey(const Key('report-draft-form')), findsOneWidget);
+      expect(find.text(he.reportDraftIntro), findsOneWidget);
+      expect(find.text(he.reportDraftNotStoredNotice), findsOneWidget);
+      expect(find.text(he.reportDraftDateButton('28.12.2026')), findsOneWidget);
+      expect(find.byKey(const Key('report-draft-preview')), findsNothing);
+    },
+  );
 
   testWidgets('an empty form still builds a valid draft', (tester) async {
     await pump(tester);
