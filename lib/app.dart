@@ -26,6 +26,7 @@ import 'package:phishguard/features/input/input_screen.dart';
 import 'package:phishguard/features/input/offline_indicator.dart';
 import 'package:phishguard/features/linkcheck/link_input_screen.dart';
 import 'package:phishguard/features/linkcheck/link_result_screen.dart';
+import 'package:phishguard/features/phone/phone_check_screen.dart';
 import 'package:phishguard/features/quiz/quiz_screen.dart';
 import 'package:phishguard/features/references/find_references_screen.dart';
 import 'package:phishguard/features/references/reference_detail_screen.dart';
@@ -211,6 +212,11 @@ GoRouter createAppRouter({
         ),
       ),
     ],
+    // FR-34 (PRD Amendment 010): the phone number check. On the device only.
+    GoRoute(
+      path: '/phone',
+      builder: (context, state) => const PhoneCheckScreen(),
+    ),
     // FR-30, development builds only (Feature 009). On the device; sends
     // nothing.
     if (officialReferences && !kReleaseMode) ...<RouteBase>[

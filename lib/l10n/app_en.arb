@@ -612,5 +612,20 @@
   "guidePractiseAction": "Practise in the quiz",
   "guideHelpAction": "What to do if I was scammed",
   "guideNotFound": "This scam type wasn't found.",
-  "guideBackToList": "To the list of scams"
+  "guideBackToList": "To the list of scams",
+  "homeToolsSectionTitle": "More tools",
+  "homePhoneAction": "Check a phone number",
+  "phoneTitle": "Phone number check",
+  "phoneIntro": "Type or paste the number that sent you a message or called. The app tells you what the number's format shows, and what it cannot.",
+  "phoneFieldLabel": "Phone number",
+  "phoneFieldHint": "For example: 050-1234567",
+  "phoneCheckAction": "Check the number",
+  "phoneCheckAnotherAction": "Check another number",
+  "phoneOnDeviceNotice": "The check runs on this phone. The number is not sent anywhere and is not saved.",
+  "phoneResultHeading": "What the format shows",
+  "phoneLimitsHeading": "What cannot be known",
+  "phoneCountryLine": "Country: {country}",
+  "phoneNumberSemantics": "Number checked: {number}",
+  "phoneNextMessageAction": "Check the message itself",
+  "phoneNextHelpAction": "What to do if I was scammed"
 }
