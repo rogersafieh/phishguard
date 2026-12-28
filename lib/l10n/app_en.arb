@@ -642,7 +642,7 @@
   "reportDraftDescriptionLabel": "Describe it in your own words (optional)",
   "reportDraftCreateAction": "Create the draft",
   "reportDraftPreviewHeading": "Your draft",
-  "reportDraftReviewNotice": "Read it before you send it. Numbers that look like a card or an ID number were hidden. Other details you typed are still in the draft, so it is not anonymous.",
+  "reportDraftReviewNotice": "Read it before you send it. Numbers that look like a card or an ID number were hidden. Other details you typed are still in the draft, so the draft can still point to you.",
   "reportDraftLinkNotice": "Links are written so they cannot be tapped by mistake.",
   "reportDraftCopyAction": "Copy",
   "reportDraftCopied": "Draft copied",

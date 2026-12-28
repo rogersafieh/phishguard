@@ -1303,7 +1303,7 @@
   "@reportDraftCreateAction": {"description": "S12 primary button."},
   "reportDraftPreviewHeading": "הטיוטה שלכם",
   "@reportDraftPreviewHeading": {"description": "S12 preview heading."},
-  "reportDraftReviewNotice": "קראו לפני ששולחים. מספרים שדומים למספר כרטיס אשראי או לתעודת זהות הוסתרו. פרטים אחרים שהקלדתם נשארו בטיוטה, ולכן היא לא אנונימית.",
+  "reportDraftReviewNotice": "קראו לפני ששולחים. מספרים שדומים למספר כרטיס אשראי או לתעודת זהות הוסתרו. פרטים אחרים שהקלדתם נשארו בטיוטה, ולכן הטיוטה עשויה לזהות אתכם.",
   "@reportDraftReviewNotice": {"description": "S12 preview notice."},
   "reportDraftLinkNotice": "קישורים נכתבים כך שאי אפשר ללחוץ עליהם בטעות.",
   "@reportDraftLinkNotice": {"description": "S12 preview notice."},
