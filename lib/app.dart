@@ -33,6 +33,7 @@ import 'package:phishguard/features/references/reference_detail_screen.dart';
 import 'package:phishguard/features/references/reference_state_row.dart';
 import 'package:phishguard/features/references/references_dev_flag.dart';
 import 'package:phishguard/features/report/report_screen.dart';
+import 'package:phishguard/features/report_draft/report_draft_screen.dart';
 import 'package:phishguard/features/screenshot/screenshot_screen.dart';
 import 'package:phishguard/features/settings/app_language.dart';
 import 'package:phishguard/features/sharing/shared_text_listener.dart';
@@ -216,6 +217,11 @@ GoRouter createAppRouter({
     GoRoute(
       path: '/phone',
       builder: (context, state) => const PhoneCheckScreen(),
+    ),
+    // FR-35 (PRD Amendment 010): the report draft. In memory only.
+    GoRoute(
+      path: '/report-draft',
+      builder: (context, state) => const ReportDraftScreen(),
     ),
     // FR-30, development builds only (Feature 009). On the device; sends
     // nothing.
