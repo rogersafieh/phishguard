@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Flutter app (analyze, tests, coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9 # the version the project is developed with
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - name: Static analysis
+        run: flutter analyze
+      - name: Unit and widget tests
+        if: ${{ !cancelled() }}
+        run: flutter test --coverage --file-reporter json:test-report.json
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: node tool/ci/summary.mjs test-report.json coverage/lcov.info
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: app-test-results
+          path: |
+            test-report.json
+            coverage/lcov.info
+            summary.json
+
+  server:
+    name: Worker (typecheck, tests, coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0 # newer 24.x releases convert one reference domain differently
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests with coverage
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --experimental-test-coverage \
+            --test-coverage-include='src/**' \
+            --test-reporter=spec --test-reporter-destination=server-tests.txt \
+            "test/**/*.test.ts"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '### Worker tests'; echo '```'; grep -E '^ℹ (tests|pass|fail|todo|all files)' server-tests.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -E '^✖' server-tests.txt | head -20 || true
+      - name: Tests in the Workers runtime
+        if: ${{ !cancelled() }}
+        run: npm run test:workers
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: server-test-results
+          path: server/server-tests.txt
