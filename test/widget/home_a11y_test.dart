@@ -45,7 +45,7 @@ void main() {
     await pumpHome(tester);
 
     final size = tester.getSize(
-      find.widgetWithText(FilledButton, he.homeStartAction),
+      find.widgetWithText(FilledButton, he.homeCheckScreenshotAction),
     );
     expect(size.height, greaterThanOrEqualTo(kMinTapTarget));
   });
@@ -53,7 +53,7 @@ void main() {
   testWidgets('the primary action survives 200% font scaling', (tester) async {
     await pumpHome(tester, textScaler: const TextScaler.linear(2));
 
-    expect(find.text(he.homeStartAction), findsOneWidget);
+    expect(find.text(he.homeCheckScreenshotAction), findsOneWidget);
     expect(
       tester.takeException(),
       isNull,
