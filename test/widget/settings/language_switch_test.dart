@@ -233,7 +233,7 @@ void main() {
 
   group('message text keeps its own direction', () {
     Future<void> typeIntoInput(WidgetTester tester, String text) async {
-      await tester.tap(find.byType(FilledButton).first);
+      await tester.tap(find.byKey(const Key('home-check-message')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), text);
       await tester.pumpAndSettle();
@@ -261,7 +261,7 @@ void main() {
 
     testWidgets('an empty field follows the interface', (tester) async {
       await startApp(tester, await freshPreferences({uiLanguageKey: 'en'}));
-      await tester.tap(find.byType(FilledButton).first);
+      await tester.tap(find.byKey(const Key('home-check-message')));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField)).textDirection,

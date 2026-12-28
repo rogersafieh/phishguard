@@ -48,25 +48,8 @@ class HomeScreen extends ConsumerWidget {
               Text(l10n.homeIntro, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
 
-              // FR-01 as amended by PRD Amendment 002: two distinct check
-              // actions, each labelled with what it does and does not
-              // examine, so a user does not expect content assessment from
-              // the structural link check.
+              // B3: screenshots were the most popular input in the survey.
               AppPrimaryButton(
-                label: l10n.homeStartAction,
-                icon: Icons.shield_outlined,
-                onPressed: () => startNewCheck(ref, context),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.homeCheckMessageHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              AppSecondaryButton(
                 key: const Key('home-check-screenshot'),
                 label: l10n.homeCheckScreenshotAction,
                 icon: Icons.screenshot_outlined,
@@ -75,6 +58,21 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(
                 l10n.homeCheckScreenshotHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              AppSecondaryButton(
+                key: const Key('home-check-message'),
+                label: l10n.homeStartAction,
+                icon: Icons.shield_outlined,
+                onPressed: () => startNewCheck(ref, context),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.homeCheckMessageHint,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

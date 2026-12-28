@@ -98,7 +98,7 @@ void main() {
     expect(direction(tester, title(en.homeIntro)), TextDirection.ltr);
 
     // A Hebrew message stays right to left in the English interface.
-    await tester.tap(find.byType(FilledButton).first);
+    await tester.tap(find.text(en.homeStartAction));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'החבילה שלך ממתינה');
     await tester.pumpAndSettle();

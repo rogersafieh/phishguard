@@ -1,4 +1,4 @@
-// T067: S01 Home renders in Hebrew RTL and its single action opens /input.
+// T067: S01 Home renders in Hebrew RTL and the message action opens /input.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +18,10 @@ void main() {
 
     expect(find.text(he.homeTitle), findsOneWidget);
     expect(find.text(he.homeIntro), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(he.homeCheckScreenshotAction)).dy,
+      lessThan(tester.getTopLeft(find.text(he.homeStartAction)).dy),
+    );
     expect(find.text(he.homeStartAction), findsOneWidget);
   });
 
@@ -79,7 +83,7 @@ void main() {
     expect(find.byType(FilledButton), findsOneWidget);
   });
 
-  testWidgets('the primary action pumps the /input route', (tester) async {
+  testWidgets('the message action opens the /input route', (tester) async {
     final api = FakeAnalysisApi();
     final router = await pumpApp(
       tester,
